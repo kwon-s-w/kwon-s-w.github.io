@@ -1,0 +1,45 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import "../styles/blog.css";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<BaseLayout title={`${title} | Engineering Notes`} description={description}>
+  <header class="site-header">
+    <a class="brand" href="/">
+      <span class="brand-mark">E.</span>
+      <span>ENGINEERING NOTES</span>
+    </a>
+    <nav class="main-nav">
+      <a href="/#about">About</a>
+      <a href="/#focus">Focus</a>
+      <a href="/blog/">Writing</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="header-link" href="/blog/">Explore Notes <span>↗</span></a>
+  </header>
+
+  <main class="blog section-container">
+    <slot />
+  </main>
+
+  <footer class="site-footer" id="contact">
+    <div>
+      <a class="brand" href="/">
+        <span class="brand-mark">E.</span>
+        <span>ENGINEERING NOTES</span>
+      </a>
+      <p>Built with curiosity and a passion for engineering.</p>
+    </div>
+    <div class="footer-right">
+      <span>SEOUL, SOUTH KOREA</span>
+      <span>© 2026 ENGINEERING NOTES</span>
+    </div>
+  </footer>
+</BaseLayout>

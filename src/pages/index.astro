@@ -1,0 +1,182 @@
+
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getPublishedPosts } from "../lib/blog";
+
+const interests = [
+  {
+    number: "01",
+    title: "Firmware & Embedded",
+    description: "Low-level systems, embedded architecture and hardware."
+  },
+  {
+    number: "02",
+    title: "Cloud & DevOps",
+    description: "Cloud infrastructure, automation and platform engineering."
+  },
+  {
+    number: "03",
+    title: "Cybersecurity",
+    description: "System security, DevSecOps and infrastructure protection."
+  },
+  {
+    number: "04",
+    title: "AI Engineering",
+    description: "LLM inference, serving and AI infrastructure."
+  }
+];
+
+const articles = (await getPublishedPosts()).slice(0, 3);
+---
+
+<BaseLayout
+  title="Engineering Notes | Personal Technical Blog"
+  description="A personal space for engineering, technology and continuous learning."
+>
+  <header class="site-header">
+    <a class="brand" href="/">
+      <span class="brand-mark">E.</span>
+      <span>ENGINEERING NOTES</span>
+    </a>
+
+    <nav class="main-nav">
+      <a href="#about">About</a>
+      <a href="#focus">Focus</a>
+      <a href="#writing">Writing</a>
+      <a href="#contact">Contact</a>
+    </nav>
+
+    <a class="header-link" href="#writing">
+      Explore Notes <span>↗</span>
+    </a>
+  </header>
+
+  <main>
+    <section class="hero section-container" id="about">
+      <div class="hero-content">
+        <div class="eyebrow">
+          <span class="status-dot"></span>
+          ENGINEER · CONTINUOUS LEARNER
+        </div>
+
+        <h1>
+          Exploring<br />
+          <span>Technology.</span><br />
+          Building <span class="outline-text">Systems.</span>
+        </h1>
+
+        <p class="hero-description">
+          기술의 원리를 이해하고, 직접 구현하며,
+          그 과정에서 얻은 지식을 기록합니다.
+          <br />
+          <span>
+            Understanding systems. Building things. Sharing knowledge.
+          </span>
+        </p>
+
+        <div class="hero-actions">
+          <a class="button-primary" href="#writing">
+            Explore My Writing <span>↗</span>
+          </a>
+          <a class="button-secondary" href="#focus">
+            What I Explore
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="Engineering abstract graphic">
+        <div class="visual-grid"></div>
+        <div class="visual-orbit orbit-one"></div>
+        <div class="visual-orbit orbit-two"></div>
+        <div class="visual-core">
+          <span>ENGINEERING</span>
+          <strong>∞</strong>
+          <span>LEARNING / BUILDING</span>
+        </div>
+        <div class="visual-label label-top">SYSTEMS THINKING</div>
+        <div class="visual-label label-bottom">EST. 2026</div>
+      </div>
+
+      <div class="hero-bottom">
+        <span>BASED ON CURIOSITY</span>
+        <span>SCROLL TO EXPLORE ↓</span>
+      </div>
+    </section>
+
+    <section class="focus-section section-container" id="focus">
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">01 / AREAS OF INTEREST</span>
+          <h2>What I <span>Explore.</span></h2>
+        </div>
+        <p>
+          관심 분야를 깊이 탐구하고<br />
+          서로 다른 기술의 연결점을 찾습니다.
+        </p>
+      </div>
+
+      <div class="interest-grid">
+        {interests.map((item) => (
+          <article class="interest-card">
+            <span class="card-number">{item.number}</span>
+            <h3>{item.title}</h3>
+            <p>{item.description}</p>
+            <span class="card-arrow">↗</span>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="writing-section section-container" id="writing">
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">02 / KNOWLEDGE ARCHIVE</span>
+          <h2>Latest <span>Writing.</span></h2>
+        </div>
+        <a class="text-link" href="/blog/">All Articles ↗</a>
+      </div>
+
+      <div class="article-list">
+        {articles.map(({ post: { data }, href, date }, index) => (
+          <a class="article-card" href={href}>
+            <span class="article-index">0{index + 1}</span>
+            <div class="article-main">
+              <span class="article-category">{data.category.toUpperCase()}</span>
+              <h3>{data.title}</h3>
+              <p>{data.description}</p>
+            </div>
+            <time class="article-date" datetime={date}>{date}</time>
+            <span class="article-arrow">↗</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="about-section section-container">
+      <span class="section-kicker">03 / PHILOSOPHY</span>
+      <h2>
+        Learn deeply.<br />
+        <span>Build thoughtfully.</span><br />
+        Share openly.
+      </h2>
+      <p>
+        단순히 기술을 사용하는 데서 멈추지 않고,
+        왜 그렇게 동작하는지 이해하고 실제 문제에 적용하는 것을 추구합니다.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="contact">
+    <div>
+      <a class="brand" href="/">
+        <span class="brand-mark">E.</span>
+        <span>ENGINEERING NOTES</span>
+      </a>
+      <p>Built with curiosity and a passion for engineering.</p>
+    </div>
+    <div class="footer-right">
+      <span>SEOUL, SOUTH KOREA</span>
+      <span>© 2026 ENGINEERING NOTES</span>
+    </div>
+  </footer>
+</BaseLayout>

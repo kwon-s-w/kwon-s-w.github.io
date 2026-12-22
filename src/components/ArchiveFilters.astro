@@ -1,0 +1,115 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+  posts: CollectionEntry<"blog">[];
+}
+
+const { posts } = Astro.props;
+const unique = (values: string[]) =>
+  [...new Set(values)].sort((a, b) => a.localeCompare(b, "ko"));
+const categories = unique(posts.map(({ data }) => data.category));
+const tags = unique(posts.flatMap(({ data }) => data.tags));
+---
+
+<form id="filters" role="search" hidden>
+  <label class="query">
+    글 검색
+    <input type="search" name="q" placeholder="제목, 본문, 태그 검색" autocomplete="off" />
+  </label>
+  <label>
+    카테고리
+    <select name="category">
+      <option value="">전체 카테고리</option>
+      {categories.map((category) => <option>{category}</option>)}
+    </select>
+  </label>
+  <label>
+    태그
+    <select name="tag">
+      <option value="">전체 태그</option>
+      {tags.map((tag) => <option>{tag}</option>)}
+    </select>
+  </label>
+  <div class="summary">
+    <output aria-live="polite"></output>
+    <button type="reset">초기화 ↺</button>
+  </div>
+</form>
+<p id="no-matches" hidden>일치하는 글이 없습니다. 검색어나 필터를 변경해 보세요.</p>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("#filters")!;
+  const controls = [...form.querySelectorAll("input, select")];
+  const count = form.querySelector("output")!;
+  const empty = document.querySelector<HTMLElement>("#no-matches")!;
+  const normalize = (value: string) => value.normalize("NFC").toLowerCase();
+  const cards = [...document.querySelectorAll<HTMLElement>(".article-list .article-card")].map(card => ({
+    card,
+    text: normalize([card.innerText, card.dataset.body].join(" ")),
+    category: card.dataset.category,
+    tags: JSON.parse(card.dataset.tags!) as string[],
+  }));
+
+  function update() {
+    const url = new URL(location.href);
+    for (const { name, value } of controls) {
+      if (value.trim()) url.searchParams.set(name, value.trim());
+      else url.searchParams.delete(name);
+    }
+    const terms = normalize(url.searchParams.get("q") ?? "").split(/\s+/);
+    const category = url.searchParams.get("category");
+    const tag = url.searchParams.get("tag");
+    let hits = 0;
+    for (const item of cards) {
+      const visible = (!category || category === item.category)
+        && (!tag || item.tags.includes(tag))
+        && terms.every(term => item.text.includes(term));
+      item.card.hidden = !visible;
+      if (visible) item.card.querySelector(".article-index")!.textContent = String(++hits).padStart(2, "0");
+    }
+    count.textContent = `전체 ${cards.length}편 중 ${hits}편`;
+    empty.hidden = hits !== 0 || cards.length === 0;
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }
+
+  function restore() {
+    const params = new URLSearchParams(location.search);
+    for (const field of controls) field.value = params.get(field.name) ?? "";
+    update();
+  }
+  form.hidden = false;
+  restore();
+  window.addEventListener("popstate", restore);
+  form.addEventListener("input", update);
+  form.addEventListener("submit", event => { event.preventDefault(); update(); });
+  form.addEventListener("reset", event => {
+    event.preventDefault();
+    for (const field of controls) field.value = "";
+    update();
+  });
+</script>
+
+<style>
+  form:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+  label { display: grid; gap: 9px; color: #a5afc1; font-size: 13px; }
+  input, select {
+    width: 100%; min-width: 0; height: 46px; color-scheme: dark;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+    color: inherit; font-family: inherit; font-size: 15px; padding-inline: 13px;
+  }
+  :is(input, select, button):focus-visible { outline: 2px solid var(--accent); }
+  .summary { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; color: #a5afc1; font-size: 13px; }
+  button { padding: 6px; background: none; border: 0; color: var(--accent); cursor: pointer; }
+  #no-matches { text-align: center; padding-block: 36px; color: #a5afc1; }
+  @media (max-width: 700px) {
+    form:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .query { grid-column: 1 / -1; }
+    input, select { font-size: 16px; padding-inline: 7px; }
+  }
+</style>

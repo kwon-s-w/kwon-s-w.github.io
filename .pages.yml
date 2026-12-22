@@ -1,0 +1,36 @@
+media:
+  input: public/images
+  output: /images
+  categories: [image]
+  rename: safe
+
+content:
+  - name: blog
+    label: 기술 블로그
+    type: collection
+    path: src/content/blog
+    filename: '{primary}.md'
+    view:
+      primary: title
+      fields: [title, category, pubDate, draft]
+      sort: [pubDate, category, title]
+      default:
+        sort: pubDate
+        order: desc
+    fields:
+      - { name: title, label: 제목, type: string, required: true }
+      - { name: description, label: 설명, type: text, required: true }
+      - name: pubDate
+        label: 작성일
+        type: date
+        required: true
+        options:
+          format: yyyy-MM-dd
+      - { name: category, label: 카테고리, type: string, required: true }
+      - { name: tags, label: 태그, type: string, list: true }
+      - name: draft
+        label: 초안
+        type: boolean
+        default: false
+        description: 켜면 블로그에 표시되지 않습니다. 저장한 원본은 공개 GitHub 저장소에서 볼 수 있습니다.
+      - { name: body, label: 본문, type: rich-text, required: true }
