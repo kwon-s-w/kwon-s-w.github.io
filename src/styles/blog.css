@@ -89,8 +89,11 @@
 
 .prose {
   font-size: clamp(16px, 1.5vw, 18px);
-  line-height: 1.95;
-  color: #c6d0e3;
+  line-height: 1.9;
+  color: #d4dcee;
+  letter-spacing: .005em;
+  text-wrap: pretty;
+  font-family: "DM Sans", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
 .prose :is(h1, h2, h3, h4, h5, h6) {
@@ -101,13 +104,29 @@
 }
 
 .prose h1 { font-size: 1.85em; }
-.prose h2 { font-size: 1.55em; }
+.prose p { margin: 1.1em 0; }
+.prose strong { color: #fff; font-weight: 700; }
+.prose h2 {
+  font-size: 1.45em;
+  color: #e0efff;
+  padding-left: .6em;
+  border-left: 3px solid var(--topic, var(--accent));
+}
+.prose h3 { color: #8ee7d0; }
+.prose h4 { color: #d1baff; }
+.post .tags { color: var(--topic); }
+.post .post-meta { gap: 10px; }
+.post .article-date { margin-left: auto; font-size: 13px; }
+.post h1 { line-height: 1.28; letter-spacing: -.035em; }
+.prose th { background: #19283d; color: #e1eeff; text-align: left; }
+.prose tr:nth-child(even) { background: #142035; }
 .prose h3 { font-size: 1.25em; }
 .prose h4 { font-size: 1.1em; }
 .prose h5 { font-size: 1em; }
 .prose h6 { font-size: 0.95em; }
 
 .prose a {
+  color: #83d5ff;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -118,9 +137,10 @@
 
 .prose blockquote {
   margin: 1.5em 0;
-  padding-left: 1em;
-  border-left: 3px solid var(--accent);
-  color: #a5afc1;
+  padding: .25em 1.2em;
+  border-left: 3px solid #bf9cff;
+  background: #191c32;
+  color: #d7cff8;
 }
 
 .prose code {
@@ -130,8 +150,8 @@
 
 .prose :not(pre) > code {
   padding: 0.12em 0.35em;
-  color: #a9c7ff;
-  background: #192941;
+  color: #ffafcf;
+  background: #2b2036;
   border-radius: 4px;
 }
 
@@ -147,6 +167,8 @@
 }
 
 .prose pre { padding: 1.25em; }
+.prose pre code { font-size: .96em; }
+.prose img { display: block; margin: 1.6em auto; border-radius: 8px; }
 
 .prose table {
   display: block;

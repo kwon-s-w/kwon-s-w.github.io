@@ -1,3 +1,5 @@
+import { themeFor } from "../lib/themes";
+import { prepareMedia } from "./media";
 import topics from "../topics.json";
 import { publish, type Files } from "./publish";
 import MarkdownIt from "markdown-it";
@@ -24,9 +26,28 @@ function populate(select: HTMLSelectElement, items: {id:string,name:string}[], i
   select.replaceChildren(...items.map(t => new Option(t.name,t.id)));
   if (items.some(t => t.id === id)) select.value = id;
 }
+const presets = form.querySelectorAll<HTMLInputElement>("[name=theme]");
+function syncTheme() {
+  const parent = current();
+  const selected = parent && themeFor(parent.id, parent.theme);
+  for (const radio of presets) {
+    radio.checked = radio.value === selected?.id;
+    radio.disabled = !parent;
+  }
+  pane.style.setProperty("--topic", selected?.color ?? "");
+}
+for (const radio of presets) radio.onchange = () => {
+  const parent = current();
+  if (!parent) return;
+  parent.theme = radio.value;
+  dirty = true;
+  syncTheme();
+  topicStatus.textContent = "저장 전 변경사항이 있습니다.";
+};
 function selectTopic(parent = group.value, child = category.value) {
   populate(group,topics,parent);
   populate(category,current()?.children ?? [],child);
+  syncTheme();
 }
 selectTopic();
 group.onchange = () => selectTopic();
@@ -59,7 +80,7 @@ form.querySelectorAll<HTMLButtonElement>("[data-level]").forEach(button => {
         if (!id) return;
         if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || items.some(t => t.id === id)) return alert("사용할 수 없는 폴더명입니다.");
         if (sub) current()!.children.push({id,name});
-        else topics.push({id,name,children:[]});
+        else topics.push({id,name,theme:themeFor(id).id,children:[]});
         selectTopic(sub ? group.value : id,sub ? id : "");
       }
     }
@@ -74,22 +95,34 @@ function insert(text:string) {
   refresh();
 }
 const picker = document.querySelector<HTMLInputElement>("#files")!;
-const extensions: Record<string,string> = {"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/gif":"gif","video/mp4":"mp4","video/webm":"webm"};
-function attach(files: FileList) {
-  for (const file of files) {
-    const ext = extensions[file.type];
-    if (!ext || file.size > 20*1024*1024) { alert("PNG, JPG, WEBP, GIF, MP4, WebM 중 20MB 이하 파일을 선택하세요."); continue; }
-    const video = file.type.startsWith("video/");
-    const path = (video ? "/videos/" : "/images/") + "upload-" + crypto.randomUUID() + "." + ext;
-    attachments.set(path,{file,url:URL.createObjectURL(file)});
-    insert(video ? videoTag(path) : "\n![이미지 설명]("+path+")\n");
+const mediaStatus = document.querySelector<HTMLOutputElement>("#media-status")!;
+async function attach(files: File[]) {
+  if (!files.length) return;
+  const results: string[] = [];
+  form.inert = true;
+  try {
+    for (const original of files) {
+      mediaStatus.textContent = original.name + " 처리 중…";
+      try {
+        const { file, path, video, summary } = await prepareMedia(original);
+        attachments.set(path, {file, url: URL.createObjectURL(file)});
+        insert(video ? videoTag(path) : "\n![이미지 설명](" + path + ")\n");
+        results.push(summary);
+      } catch (error) {
+        results.push(original.name + " · " + (error instanceof Error ? error.message : "첨부 실패"));
+      }
+    }
+  } finally {
+    form.inert = false;
+    mediaStatus.textContent = results.join("\n");
+    body.focus();
   }
 }
 function videoTag(path:string) { return '\n\n<video controls preload="metadata" src="'+path+'"></video>\n\n'; }
 document.querySelector("#attach")!.addEventListener("click",()=>picker.click());
-picker.onchange = () => { if (picker.files) attach(picker.files); picker.value = ""; };
+picker.onchange = () => { if (picker.files) void attach(Array.from(picker.files)); picker.value = ""; };
 body.onpaste = event => {
-  if (event.clipboardData?.files.length) { event.preventDefault(); attach(event.clipboardData.files); }
+  if (event.clipboardData?.files.length) { event.preventDefault(); void attach(Array.from(event.clipboardData.files)); }
 };
 document.querySelector("#video")!.addEventListener("click",()=>{
   const input = prompt("YouTube 또는 HTTPS MP4·WebM 주소");
@@ -168,6 +201,9 @@ document.querySelector("#clear")!.addEventListener("click", () => {
   if (!confirm("현재 입력한 내용과 이 브라우저에 임시저장한 글을 지울까요?")) return;
   try {
     localStorage.removeItem(storageKey);
+    for (const attachment of attachments.values()) URL.revokeObjectURL(attachment.url);
+    attachments.clear();
+    mediaStatus.textContent = "";
     form.reset();
     selectTopic();
     field("pubDate").value = today();

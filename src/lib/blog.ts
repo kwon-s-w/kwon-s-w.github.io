@@ -1,3 +1,4 @@
+import { themeFor } from "./themes";
 import topics from "../topics.json";
 import { getCollection } from "astro:content";
 
@@ -12,12 +13,13 @@ export async function getPublishedPosts() {
       const parent = topics.find(t => t.id === group);
       const sub = parent?.children.find(c => c.id === child);
       return {
-      group: parent?.name ?? post.data.category,
-      child: sub?.name ?? "",
-      label: sub ? parent!.name + " / " + sub.name : post.data.category,
-      post,
-      href: `/blog/${post.id}/`,
-      date: post.data.pubDate.toISOString().slice(0, 10),
-    };
+        theme: themeFor(group || post.data.category, parent?.theme),
+        group: parent?.name ?? post.data.category,
+        child: sub?.name ?? "",
+        label: sub ? parent!.name + " / " + sub.name : post.data.category,
+        post,
+        href: `/blog/${post.id}/`,
+        date: post.data.pubDate.toISOString().slice(0, 10),
+      };
     });
 }

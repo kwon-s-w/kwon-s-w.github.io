@@ -1,0 +1,10 @@
+---
+import type { Theme } from "../lib/themes";
+interface Props { theme: Theme; size?: number }
+const { theme, size = 18 } = Astro.props;
+---
+<svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"
+  stroke={theme.color} stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d={theme.path} />
+</svg>
+<style>svg { flex: none; vertical-align: middle; }</style>

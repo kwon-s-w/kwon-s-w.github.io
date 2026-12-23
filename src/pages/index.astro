@@ -1,27 +1,30 @@
 
 ---
+import TopicIcon from "../components/TopicIcon.astro";
 import Topics from "../components/Topics.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getPublishedPosts } from "../lib/blog";
 
+import { themeFor } from "../lib/themes";
+
 const interests = [
   {
-    number: "01",
+    theme: themeFor("embedded"),
     title: "Firmware & Embedded",
     description: "Low-level systems, embedded architecture and hardware."
   },
   {
-    number: "02",
+    theme: themeFor("cloud-native"),
     title: "Cloud & DevOps",
     description: "Cloud infrastructure, automation and platform engineering."
   },
   {
-    number: "03",
+    theme: themeFor("security"),
     title: "Cybersecurity",
     description: "System security, DevSecOps and infrastructure protection."
   },
   {
-    number: "04",
+    theme: themeFor("ai"),
     title: "AI Engineering",
     description: "LLM inference, serving and AI infrastructure."
   }
@@ -119,11 +122,10 @@ const articles = all.slice(0, 3);
 
       <div class="interest-grid">
         {interests.map((item) => (
-          <article class="interest-card">
-            <span class="card-number">{item.number}</span>
+          <article class="interest-card" style={{ "--topic": item.theme.color }}>
+            <TopicIcon theme={item.theme} size={26} />
             <h3>{item.title}</h3>
             <p>{item.description}</p>
-            <span class="card-arrow">↗</span>
           </article>
         ))}
       </div>
@@ -140,11 +142,11 @@ const articles = all.slice(0, 3);
 
       <Topics articles={all} />
       <div class="article-list">
-        {articles.map(({ post: { data }, href, date, label, group, child }, index) => (
-          <a class="article-card" href={href}>
+        {articles.map(({ post: { data }, href, date, label, theme }, index) => (
+          <a class="article-card" style={{ "--topic": theme.color }} href={href}>
             <span class="article-index">0{index + 1}</span>
             <div class="article-main">
-              <span class="article-category">{label}</span>
+              <span class="article-category"><TopicIcon theme={theme} size={16} />{label}</span>
               <h3>{data.title}</h3>
               <p>{data.description}</p>
             </div>

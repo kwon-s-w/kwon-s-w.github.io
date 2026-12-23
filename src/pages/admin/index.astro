@@ -1,4 +1,6 @@
 ---
+import { themes } from "../../lib/themes";
+import TopicIcon from "../../components/TopicIcon.astro";
 import BlogLayout from "../../layouts/BlogLayout.astro";
 import { getPublishedPosts } from "../../lib/blog";
 
@@ -43,6 +45,13 @@ const github = `https://github.com/${project}`;
           <strong>{title}</strong>
           {["추가","이름 변경","삭제"].map((action,j) => <button type="button" data-level={i} data-action={j}>{action}</button>)}
         </div>)}
+        <fieldset>
+          <legend>대분류 색상과 아이콘</legend>
+          {themes.map(theme => <label class="choice">
+            <input name="theme" type="radio" value={theme.id} />
+            <TopicIcon theme={theme} />{theme.name}
+          </label>)}
+        </fieldset>
         <button type="button" id="save-topics">분류만 저장</button>
         <output id="topic-status" aria-live="polite"></output>
       </details>
@@ -59,8 +68,9 @@ const github = `https://github.com/${project}`;
         <button type="button" id="attach">이미지·영상 파일</button>
         <input hidden id="files" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple />
         <button type="button" id="video">YouTube · 영상 URL</button>
-        <small>파일당 20MB 이하 · 임시저장 및 다운로드에는 첨부 파일과 분류 변경이 포함되지 않습니다.</small>
+        <small>이미지 최대 20MB · 정지 이미지는 WebP 압축 후 더 작은 파일을 사용합니다. MP4·WebM은 파일당 최대 50MB입니다.<br /> 임시저장 및 다운로드에는 첨부 파일과 분류 변경이 포함되지 않습니다.</small>
       </div>
+      <output class="wide" id="media-status" aria-live="polite"></output>
       <label class="wide">본문<textarea name="body" rows="12" required placeholder="Markdown으로 글을 작성하세요"></textarea></label>
       <details class="wide">
         <summary>본문 미리보기</summary>
@@ -112,7 +122,11 @@ const github = `https://github.com/${project}`;
     padding: 12px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border);
     font: inherit; color: inherit; color-scheme: dark;
   }
-  #files {display:none}
+  fieldset {border:1px solid var(--border);padding:14px;margin:16px 0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(152px,1fr))}
+  .choice {display:flex;align-items:center;gap:8px;cursor:pointer}
+  .choice input {accent-color:var(--accent)}
+  #media-status {white-space:pre-line;color:#9fe7d6;font-size:14px}
+  #media-status:empty, #files {display:none}
   select, input:not([type=checkbox]), textarea { display: block; width: 100%; font-size: 16px; margin-top: 8px; }
   textarea { resize: vertical; line-height: 1.8; font-family: var(--mono); }
   button, summary { cursor: pointer; font-size: 14px; }

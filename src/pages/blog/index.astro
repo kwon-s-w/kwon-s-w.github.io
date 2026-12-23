@@ -1,4 +1,5 @@
 ---
+import TopicIcon from "../../components/TopicIcon.astro";
 import Topics from "../../components/Topics.astro";
 import ArchiveFilters from "../../components/ArchiveFilters.astro";
 import BlogLayout from "../../layouts/BlogLayout.astro";
@@ -15,12 +16,12 @@ const articles = await getPublishedPosts();
   <Topics articles={articles} />
   <ArchiveFilters articles={articles} />
   <div class="article-list">
-    {articles.map(({ post: { data, body }, href, date, label, group, child }, index) => (
-      <a class="article-card" href={href} data-group={group} data-sub={child} data-category={data.category}
+    {articles.map(({ post: { data, body }, href, date, label, group, child, theme }, index) => (
+      <a class="article-card" style={{ "--topic": theme.color }} href={href} data-group={group} data-sub={child} data-category={data.category}
          data-tags={JSON.stringify(data.tags)} data-body={body}>
         <span class="article-index">{String(index + 1).padStart(2, "0")}</span>
         <div class="article-main">
-          <span class="article-category">{label}</span>
+          <span class="article-category"><TopicIcon theme={theme} size={16} />{label}</span>
           <h2>{data.title}</h2>
           <p>{data.description}</p>
           <div class="tags">

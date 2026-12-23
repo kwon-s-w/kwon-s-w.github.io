@@ -548,3 +548,17 @@ a {
     text-align: left;
   }
 }
+
+.interest-card h3, .article-card .article-arrow { color: var(--topic); }
+.interest-card:hover { border-color: var(--topic); }
+.interest-card p, .article-main p { color: #aebbd1; font-size: 14px; }
+.article-card:hover { background: color-mix(in srgb, var(--topic) 6%, transparent); }
+.article-card .article-category, .post .article-category {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--topic);
+  font-size: 12px;
+  letter-spacing: .045em;
+}
+.article-card .article-date, .article-card .article-index { color: #9cacbf; font-size: 12px; }

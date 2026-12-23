@@ -24,10 +24,16 @@ export async function publish(token: string, expected: string, files: Files, mes
     const entry = {path, mode:"100644", type:"blob"};
     if (typeof value === "string") tree.push({...entry, content:value});
     else {
-      const bytes = new Uint8Array(await value.arrayBuffer());
-      let binary = "";
-      for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
-      const blob = await api("blobs", {content:btoa(binary), encoding:"base64"});
+      const content = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error);
+        reader.onload = () => {
+          const data = String(reader.result);
+          resolve(data.slice(data.indexOf(",") + 1));
+        };
+        reader.readAsDataURL(value);
+      });
+      const blob = await api("blobs", {content, encoding:"base64"});
       tree.push({...entry, sha:blob.sha});
     }
   }
