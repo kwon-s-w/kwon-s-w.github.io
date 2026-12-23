@@ -1,4 +1,6 @@
 ---
+slug: devsecops-security
+topic: security/devsecops
 title: "Exploring Container Security"
 description: "이미지 취약점 분석부터 SBOM, 런타임 보안까지."
 pubDate: 2026-12-18

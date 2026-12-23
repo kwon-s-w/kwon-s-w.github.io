@@ -2,7 +2,10 @@
 import BlogLayout from "../../layouts/BlogLayout.astro";
 import { getPublishedPosts } from "../../lib/blog";
 
+import { getCollection } from "astro:content";
 const articles = await getPublishedPosts();
+const entries = await getCollection("blog");
+const inventory = entries.map(p => ({slug:p.id, topic:p.data.topic}));
 const project = "kwon-s-w/kwon-s-w.github.io";
 const github = `https://github.com/${project}`;
 ---
@@ -17,31 +20,46 @@ const github = `https://github.com/${project}`;
       GitHub 로그인 · Pages CMS 열기 ↗
     </a>
   </header>
-  <p>이미지 업로드와 글 작성·수정은 Pages CMS에서 할 수 있습니다. 처음 연결할 때는 이 블로그 저장소만 선택하세요.
-    <strong>초안</strong>을 끄고 저장하면 자동으로 배포됩니다.</p>
-  <p class="warning">저장소는 공개 상태입니다. 초안도 GitHub에 저장하면 원문과 이미지가 공개됩니다.</p>
-
-  <section>
-    <h2>Markdown 작성</h2>
-    <p>아래 편집기는 이 브라우저에서만 동작합니다. 게시하려면 Markdown을 복사한 뒤 GitHub 새 파일에 붙여넣고 변경 사항을 커밋하세요.</p>
+  <p class="warning">발행하면 원문과 첨부 파일이 GitHub에 공개됩니다. 비공개 초안은 이 기기에만 보관하세요.</p>
+  <details class="access">
+    <summary>GitHub 발행 권한 설정</summary>
+    <p><a class="text-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Fine-grained token 만들기 ↗</a>
+    · Only select repositories → kwon-s-w.github.io → Contents: Read and write. 짧은 만료 기간을 권장합니다.</p>
+    <label>이 페이지에서만 사용하는 토큰<input id="token" type="password" autocomplete="off" spellcheck="false" /></label>
+    <button type="button" id="forget">토큰 지우기</button>
+  </details>
+  <section id="studio" data-inventory={JSON.stringify(inventory)} data-head={process.env.GITHUB_SHA ?? ""}>
+    <h2>새 글 작성</h2>
     <form id="editor">
       <label>제목<input name="title" required placeholder="글 제목" /></label>
       <label>파일명 (.md 제외)<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" title="영문 소문자, 숫자와 하이픈" placeholder="my-first-post" /></label>
       <label class="wide">설명<input name="description" required placeholder="한두 문장으로 요약하세요" /></label>
-      <label>카테고리<input name="category" list="categories" required placeholder="Kubernetes" /></label>
-      <datalist id="categories">
-        {[...new Set(articles.map(({post}) => post.data.category))].map(category => <option value={category} />)}
-      </datalist>
+      <label>대분류<select name="group" required></select></label>
+      <label>소분류<select name="category" required></select></label>
+      <details class="wide" id="manage">
+        <summary>카테고리 관리</summary>
+        <p>위에서 선택한 분류를 관리합니다. 변경사항은 분류 저장 또는 글 발행 시 적용됩니다. 글이 있는 분류는 삭제할 수 없습니다.</p>
+        {["대분류","소분류"].map((title,i) => <div class="toolbar">
+          <strong>{title}</strong>
+          {["추가","이름 변경","삭제"].map((action,j) => <button type="button" data-level={i} data-action={j}>{action}</button>)}
+        </div>)}
+        <button type="button" id="save-topics">분류만 저장</button>
+        <output id="topic-status" aria-live="polite"></output>
+      </details>
       <label>작성일<input name="pubDate" type="date" required /></label>
       <label>태그<input name="tags" placeholder="쉼표로 구분" /></label>
-      <label class="check"><input type="checkbox" name="draft" checked /> 초안으로 표시</label>
+      <label class="check"><input type="checkbox" name="draft" /> 다운로드·복사용 초안</label>
       <div class="wide toolbar">
         <button type="button" data-format="heading">소제목</button>
         <button type="button" data-format="bold">굵게</button>
         <button type="button" data-format="code">코드 블록</button>
         <button type="button" data-format="table">표</button>
         <button type="button" data-format="image">이미지 경로</button>
-        <a class="text-link" href={`${github}/upload/main/public/images`} target="_blank" rel="noopener noreferrer">GitHub에 이미지 업로드 ↗</a>
+        <button type="button" data-format="link">링크</button>
+        <button type="button" id="attach">이미지·영상 파일</button>
+        <input hidden id="files" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" multiple />
+        <button type="button" id="video">YouTube · 영상 URL</button>
+        <small>파일당 20MB 이하 · 임시저장 및 다운로드에는 첨부 파일과 분류 변경이 포함되지 않습니다.</small>
       </div>
       <label class="wide">본문<textarea name="body" rows="12" required placeholder="Markdown으로 글을 작성하세요"></textarea></label>
       <details class="wide">
@@ -52,11 +70,13 @@ const github = `https://github.com/${project}`;
         <button type="button" id="save">이 기기에 임시저장</button>
         <button type="button" id="clear">임시 글 지우기</button>
         <button type="submit" value="download">.md 다운로드</button>
-        <button type="submit" value="copy" class="button-primary">Markdown 복사</button>
+        <button type="submit" value="publish" class="button-primary">발행하기 ↗</button>
+        <button type="submit" value="copy">Markdown 복사</button>
         <a id="new-file" class="text-link" href={`${github}/new/main/src/content/blog`} target="_blank" rel="noopener noreferrer">GitHub 새 파일 ↗</a>
       </div>
-      <output class="wide" aria-live="polite"></output>
+      <output id="message" class="wide" aria-live="polite"></output>
     </form>
+    <a class="text-link" href={github + "/actions"} target="_blank" rel="noreferrer">배포 진행 상황 확인 ↗</a>
   </section>
   <section>
     <h2>공개 글 편집</h2>
@@ -83,12 +103,17 @@ const github = `https://github.com/${project}`;
   form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
   label { color: #c6d0e3; font-size: 14px; }
   .wide { grid-column: 1 / -1; min-width: 0; }
+  .access, details .toolbar, .access button, #save-topics { margin-block:16px }
+  #topic-status {display:block}
+  small {color:#a5afc1}
+  label, select {min-width:0}
   .check { display: flex; align-items: center; gap: 8px; accent-color: var(--accent); }
-  input:not([type=checkbox]), textarea, button, details {
+  select, input:not([type=checkbox]), textarea, button, details {
     padding: 12px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border);
     font: inherit; color: inherit; color-scheme: dark;
   }
-  input:not([type=checkbox]), textarea { display: block; width: 100%; font-size: 16px; margin-top: 8px; }
+  #files {display:none}
+  select, input:not([type=checkbox]), textarea { display: block; width: 100%; font-size: 16px; margin-top: 8px; }
   textarea { resize: vertical; line-height: 1.8; font-family: var(--mono); }
   button, summary { cursor: pointer; font-size: 14px; }
   button:hover { border-color: var(--accent); }

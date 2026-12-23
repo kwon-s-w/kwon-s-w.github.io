@@ -1,4 +1,6 @@
 ---
+slug: cni-container-runtime
+topic: cloud-native/kubernetes
 title: "Understanding Container Runtime and CNI"
 description: "컨테이너 런타임과 CNI의 역할을 이해하고 Kubernetes 네트워크 구조를 정리합니다."
 pubDate: 2026-12-19

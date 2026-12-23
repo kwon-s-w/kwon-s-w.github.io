@@ -1,5 +1,6 @@
 
 ---
+import Topics from "../components/Topics.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getPublishedPosts } from "../lib/blog";
 
@@ -26,7 +27,8 @@ const interests = [
   }
 ];
 
-const articles = (await getPublishedPosts()).slice(0, 3);
+const all = await getPublishedPosts();
+const articles = all.slice(0, 3);
 ---
 
 <BaseLayout
@@ -42,7 +44,7 @@ const articles = (await getPublishedPosts()).slice(0, 3);
     <nav class="main-nav">
       <a href="#about">About</a>
       <a href="#focus">Focus</a>
-      <a href="#writing">Writing</a>
+      <a href="/blog/">Writing</a>
       <a href="#contact">Contact</a>
     </nav>
 
@@ -136,12 +138,13 @@ const articles = (await getPublishedPosts()).slice(0, 3);
         <a class="text-link" href="/blog/">All Articles ↗</a>
       </div>
 
+      <Topics articles={all} />
       <div class="article-list">
-        {articles.map(({ post: { data }, href, date }, index) => (
+        {articles.map(({ post: { data }, href, date, label, group, child }, index) => (
           <a class="article-card" href={href}>
             <span class="article-index">0{index + 1}</span>
             <div class="article-main">
-              <span class="article-category">{data.category.toUpperCase()}</span>
+              <span class="article-category">{label}</span>
               <h3>{data.title}</h3>
               <p>{data.description}</p>
             </div>
@@ -175,6 +178,7 @@ const articles = (await getPublishedPosts()).slice(0, 3);
       <p>Built with curiosity and a passion for engineering.</p>
     </div>
     <div class="footer-right">
+      <a href="/admin/">글 관리 ↗</a>
       <span>SEOUL, SOUTH KOREA</span>
       <span>© 2026 ENGINEERING NOTES</span>
     </div>

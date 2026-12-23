@@ -1,4 +1,6 @@
 ---
+slug: llm-inference
+topic: ai/llm
 title: "LLM Inference & Serving"
 description: "대규모 언어 모델의 추론과 서빙 아키텍처를 탐구합니다."
 pubDate: 2026-12-17

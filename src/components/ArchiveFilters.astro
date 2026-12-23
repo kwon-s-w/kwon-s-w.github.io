@@ -1,14 +1,10 @@
 ---
-import type { CollectionEntry } from "astro:content";
-
-interface Props {
-  posts: CollectionEntry<"blog">[];
-}
-
-const { posts } = Astro.props;
-const unique = (values: string[]) =>
-  [...new Set(values)].sort((a, b) => a.localeCompare(b, "ko"));
-const categories = unique(posts.map(({ data }) => data.category));
+import type { getPublishedPosts } from "../lib/blog";
+interface Props { articles: Awaited<ReturnType<typeof getPublishedPosts>> }
+const { articles } = Astro.props;
+const posts = articles.map(a => a.post);
+const unique = (values: string[]) => [...new Set(values)].sort((a,b) => a.localeCompare(b,"ko"));
+const groups = unique(articles.map(a => a.group));
 const tags = unique(posts.flatMap(({ data }) => data.tags));
 ---
 
@@ -18,11 +14,12 @@ const tags = unique(posts.flatMap(({ data }) => data.tags));
     <input type="search" name="q" placeholder="제목, 본문, 태그 검색" autocomplete="off" />
   </label>
   <label>
-    카테고리
-    <select name="category">
-      <option value="">전체 카테고리</option>
-      {categories.map((category) => <option>{category}</option>)}
-    </select>
+    대분류
+    <select name="group"><option value="">전체 분야</option>{groups.map(g => <option>{g}</option>)}</select>
+  </label>
+  <label>
+    소분류
+    <select name="sub"><option value="">전체 주제</option></select>
   </label>
   <label>
     태그
@@ -47,10 +44,18 @@ const tags = unique(posts.flatMap(({ data }) => data.tags));
   const cards = [...document.querySelectorAll<HTMLElement>(".article-list .article-card")].map(card => ({
     card,
     text: normalize([card.innerText, card.dataset.body].join(" ")),
-    category: card.dataset.category,
+    category: card.dataset.category, group: card.dataset.group, sub: card.dataset.sub,
     tags: JSON.parse(card.dataset.tags!) as string[],
   }));
 
+  const group = form.querySelector<HTMLSelectElement>('[name=group]')!;
+  const sub = form.querySelector<HTMLSelectElement>('[name=sub]')!;
+  function children() {
+    const items = cards.filter(c => !group.value || c.group === group.value);
+    sub.replaceChildren(new Option("전체 주제",""));
+    for (const name of new Set(items.map(c => c.sub))) if (name) sub.add(new Option(name,name));
+  }
+  group.addEventListener("input", children);
   function update() {
     const url = new URL(location.href);
     for (const { name, value } of controls) {
@@ -58,11 +63,11 @@ const tags = unique(posts.flatMap(({ data }) => data.tags));
       else url.searchParams.delete(name);
     }
     const terms = normalize(url.searchParams.get("q") ?? "").split(/\s+/);
-    const category = url.searchParams.get("category");
+    url.searchParams.delete("category");
     const tag = url.searchParams.get("tag");
     let hits = 0;
     for (const item of cards) {
-      const visible = (!category || category === item.category)
+      const visible = (!group.value || item.group === group.value) && (!sub.value || item.sub === sub.value)
         && (!tag || item.tags.includes(tag))
         && terms.every(term => item.text.includes(term));
       item.card.hidden = !visible;
@@ -76,6 +81,10 @@ const tags = unique(posts.flatMap(({ data }) => data.tags));
   function restore() {
     const params = new URLSearchParams(location.search);
     for (const field of controls) field.value = params.get(field.name) ?? "";
+    const legacy = cards.find(c => c.category === params.get("category"));
+    if (legacy) group.value = legacy.group!;
+    children();
+    sub.value = legacy?.sub || params.get("sub") || "";
     update();
   }
   form.hidden = false;
@@ -86,6 +95,7 @@ const tags = unique(posts.flatMap(({ data }) => data.tags));
   form.addEventListener("reset", event => {
     event.preventDefault();
     for (const field of controls) field.value = "";
+    children();
     update();
   });
 </script>
@@ -93,7 +103,7 @@ const tags = unique(posts.flatMap(({ data }) => data.tags));
 <style>
   form:not([hidden]) {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
     gap: 18px;
     margin-bottom: 18px;
   }

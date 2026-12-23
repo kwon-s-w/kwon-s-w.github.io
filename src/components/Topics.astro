@@ -1,0 +1,28 @@
+---
+import type { getPublishedPosts } from "../lib/blog";
+interface Props { articles: Awaited<ReturnType<typeof getPublishedPosts>> }
+const { articles } = Astro.props;
+const groups = [...new Set(articles.map(a => a.group))].sort();
+---
+<nav aria-label="카테고리" class="topics">
+  {groups.map(group => {
+    const items = articles.filter(a => a.group === group);
+    const children = [...new Set(items.map(a => a.child).filter(Boolean))].sort();
+    const url = "/blog/?group=" + encodeURIComponent(group);
+    return <section>
+      <a href={url}>{group}<small>{items.length}</small></a>
+      {children.map(child => <a class="child" href={url + "&sub=" + encodeURIComponent(child)}>
+        {child}<small>{items.filter(a => a.child === child).length}</small>
+      </a>)}
+    </section>
+  })}
+</nav>
+<style>
+.topics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:0 0 32px}
+section {background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px}
+a {display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:650;padding:6px 0;overflow-wrap:anywhere}
+.child {font-size:14px;color:#afbed8;font-weight:400;justify-content:flex-start}
+.child::before {content:"└";color:#657da9}
+small {font:12px var(--mono);color:var(--accent);margin-left:auto}
+a:hover {color:var(--accent)}
+</style>

@@ -1,0 +1,5 @@
+[
+  {"id":"cloud-native","name":"Cloud Native","children":[{"id":"kubernetes","name":"Kubernetes"}]},
+  {"id":"security","name":"Security","children":[{"id":"devsecops","name":"DevSecOps"}]},
+  {"id":"ai","name":"AI Engineering","children":[{"id":"llm","name":"LLM"}]}
+]
