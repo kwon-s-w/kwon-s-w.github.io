@@ -1,10 +1,17 @@
 ---
+import { execFileSync } from "node:child_process";
 import { themes } from "../../lib/themes";
 import TopicIcon from "../../components/TopicIcon.astro";
 import BlogLayout from "../../layouts/BlogLayout.astro";
 import { getPublishedPosts } from "../../lib/blog";
 
 import { getCollection } from "astro:content";
+let localHead = "";
+try {
+  localHead = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+} catch {
+  // Without Git, keep local editing available and leave publishing disabled.
+}
 const articles = await getPublishedPosts();
 const entries = await getCollection("blog");
 const inventory = entries.map(p => ({slug:p.id, topic:p.data.topic}));
@@ -30,7 +37,7 @@ const github = `https://github.com/${project}`;
     <label>이 페이지에서만 사용하는 토큰<input id="token" type="password" autocomplete="off" spellcheck="false" /></label>
     <button type="button" id="forget">토큰 지우기</button>
   </details>
-  <section id="studio" data-inventory={JSON.stringify(inventory)} data-head={process.env.GITHUB_SHA ?? ""}>
+  <section id="studio" data-inventory={JSON.stringify(inventory)} data-head={localHead}>
     <h2>새 글 작성</h2>
     <form id="editor">
       <label>제목<input name="title" required placeholder="글 제목" /></label>

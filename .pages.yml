@@ -1,3 +1,8 @@
+# Keep existing topic and slug values when saving from the form.
+settings:
+  content:
+    merge: true
+
 media:
   input: public/images
   output: /images
@@ -18,7 +23,11 @@ content:
         sort: pubDate
         order: desc
     fields:
-      - { name: title, label: 제목, type: string, required: true }
+      - name: title
+        label: 제목
+        type: string
+        required: true
+        description: '[내 블로그 열기 ↗](https://kwon-s-w.github.io/) · [글 목록 보기 ↗](https://kwon-s-w.github.io/blog/)'
       - { name: description, label: 설명, type: text, required: true }
       - name: pubDate
         label: 작성일
