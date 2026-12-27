@@ -13,6 +13,8 @@ const post=(path,body,cookie,source=origin)=>{
 const hash="1".repeat(40);
 const path="src/content/blog/test/notes/article.md";
 const mock=(id=owner)=>async (url,opts)=>{
+  // Workers with the configured compatibility date require manual redirects.
+  assert.equal(opts.redirect,"manual");
   const api=new URL(url).pathname;
   if(api==="/login/oauth/access_token")return Response.json({access_token:"fake-access"});
   assert.equal(opts.headers.Authorization,"Bearer fake-access");

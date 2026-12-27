@@ -14,7 +14,7 @@ export async function api(request, token, call) {
   const root="https://api.github.com/repos/"+repo+"/";
   async function github(path, data, method=data?"POST":"GET") {
     const res=await call(root+path,{
-      method,redirect:"error",headers:{...ghHeaders(token),"Content-Type":"application/json"},
+      method,redirect:"manual",headers:{...ghHeaders(token),"Content-Type":"application/json"},
       body:data ? JSON.stringify(data) : undefined,
     });
     if(!res.ok) throw new Response("GitHub 저장소 접근 또는 변경 이력을 확인하세요.",{status:res.status});
@@ -47,7 +47,7 @@ export async function api(request, token, call) {
   if(pathname==="/api/blob") {
     // Forward large base64 uploads as a stream, without buffering them in Worker memory.
     check(length>0 && length<71*1024*1024,413);
-    const res=await call(root+"git/blobs",{method:"POST",headers:{...ghHeaders(token),"Content-Type":"application/json"},body:request.body,redirect:"error"});
+    const res=await call(root+"git/blobs",{method:"POST",headers:{...ghHeaders(token),"Content-Type":"application/json"},body:request.body,redirect:"manual"});
     check(res.ok,res.status);
     return Response.json({sha:(await res.json()).sha});
   }

@@ -54,7 +54,7 @@ export function ghHeaders(token) {
   return { "User-Agent":"kwon-s-w-notes", Accept:"application/vnd.github+json", Authorization:"Bearer "+token };
 }
 export async function isOwner(token,call) {
-  const res = await call("https://api.github.com/user",{headers:ghHeaders(token),redirect:"error"});
+  const res = await call("https://api.github.com/user",{headers:ghHeaders(token),redirect:"manual"});
   return res.ok && (await res.json()).id === owner;
 }
 export async function callback(request,env,call) {
@@ -65,7 +65,7 @@ export async function callback(request,env,call) {
   const fail = () => redirect("/denied",clear,cookie(session,"",0));
   if (!code || !data || origin!==data.origin || data.state!==searchParams.get("state")) return fail();
   const res = await call("https://github.com/login/oauth/access_token",{
-    method:"POST", redirect:"error", headers:{ Accept:"application/json" },
+    method:"POST", redirect:"manual", headers:{ "User-Agent":"kwon-s-w-notes", Accept:"application/json" },
     body: new URLSearchParams({client_id:env.GH_CLIENT_ID,client_secret:env.GH_CLIENT_SECRET,
       redirect_uri:origin+"/callback",code,code_verifier:data.verifier}),
   });
