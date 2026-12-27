@@ -1,20 +1,7 @@
 ---
-import { execFileSync } from "node:child_process";
 import { themes } from "../../lib/themes";
 import TopicIcon from "../../components/TopicIcon.astro";
 import BlogLayout from "../../layouts/BlogLayout.astro";
-import { getPublishedPosts } from "../../lib/blog";
-
-import { getCollection } from "astro:content";
-let localHead = "";
-try {
-  localHead = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-} catch {
-  // Without Git, keep local editing available and leave publishing disabled.
-}
-const articles = await getPublishedPosts();
-const entries = await getCollection("blog");
-const inventory = entries.map(p => ({slug:p.id, topic:p.data.topic}));
 const project = "kwon-s-w/kwon-s-w.github.io";
 const github = `https://github.com/${project}`;
 ---
@@ -25,20 +12,15 @@ const github = `https://github.com/${project}`;
       <span class="section-kicker">ENGINEERING NOTES / EDITOR</span>
       <h1>글 관리</h1>
     </div>
-    <a class="button-primary" href={`https://app.pagescms.org/github/${project}`} target="_blank" rel="noopener noreferrer">
-      GitHub 로그인 · Pages CMS 열기 ↗
-    </a>
+    <form method="post" action="/logout" class="signout">
+      <span>kwon-s-w</span>
+      <button>로그아웃</button>
+    </form>
   </header>
   <p class="warning">발행하면 원문과 첨부 파일이 GitHub에 공개됩니다. 비공개 초안은 이 기기에만 보관하세요.</p>
-  <details class="access">
-    <summary>GitHub 발행 권한 설정</summary>
-    <p><a class="text-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Fine-grained token 만들기 ↗</a>
-    · Only select repositories → kwon-s-w.github.io → Contents: Read and write. 짧은 만료 기간을 권장합니다.</p>
-    <label>이 페이지에서만 사용하는 토큰<input id="token" type="password" autocomplete="off" spellcheck="false" /></label>
-    <button type="button" id="forget">토큰 지우기</button>
-  </details>
-  <section id="studio" data-inventory={JSON.stringify(inventory)} data-head={localHead}>
-    <h2>새 글 작성</h2>
+  <section id="studio" inert>
+    <h2 id="editor-heading">새 글 작성</h2>
+    <button id="new-post" type="button" hidden>새 글로 돌아가기</button>
     <form id="editor">
       <label>제목<input name="title" required placeholder="글 제목" /></label>
       <label>파일명 (.md 제외)<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" title="영문 소문자, 숫자와 하이픈" placeholder="my-first-post" /></label>
@@ -91,17 +73,13 @@ const github = `https://github.com/${project}`;
         <button type="submit" value="copy">Markdown 복사</button>
         <a id="new-file" class="text-link" href={`${github}/new/main/src/content/blog`} target="_blank" rel="noopener noreferrer">GitHub 새 파일 ↗</a>
       </div>
-      <output id="message" class="wide" aria-live="polite"></output>
+      <output id="message" class="wide" aria-live="polite">GitHub에서 글과 분류를 불러오는 중입니다.</output>
     </form>
     <a class="text-link" href={github + "/actions"} target="_blank" rel="noreferrer">배포 진행 상황 확인 ↗</a>
   </section>
   <section>
-    <h2>공개 글 편집</h2>
-    {articles.map(({ post }) => (
-      <a class="edit" href={`${github}/edit/main/${post.filePath?.split("/").map(encodeURIComponent).join("/")}`} target="_blank" rel="noopener noreferrer">
-        {post.data.title}<span>GitHub ↗</span>
-      </a>
-    ))}
+    <h2>저장소 글 편집</h2>
+    <div id="posts"></div>
     <a class="text-link" href={`${github}/tree/main/src/content/blog`}>저장소에서 초안과 전체 글 보기 ↗</a>
   </section>
 </BlogLayout>
@@ -113,7 +91,11 @@ const github = `https://github.com/${project}`;
 <style>
   .intro, .toolbar, .edit { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
   .intro, .edit { justify-content: space-between; }
-  .intro a { font-size: 14px; }
+  .signout { display:flex; align-items:center; margin:0; color:var(--accent); }
+  #posts :global(div) { display:flex; flex-wrap:wrap; gap:8px; padding-block:12px; border-bottom:1px solid var(--border); }
+  #posts :global(button) { cursor:pointer; border:1px solid var(--border); background:var(--surface); color:inherit; padding:10px 12px; border-radius:6px; overflow-wrap:anywhere; }
+  #posts :global(button:first-child) { flex:1; text-align:left; }
+  #posts :global(button:hover) { color:var(--accent); }
   p { color: #a5afc1; line-height: 1.8; }
   .warning { color: #efc684; font-size: 14px; }
   section { border-top: 1px solid var(--border); margin-top: 36px; padding-top: 20px; }

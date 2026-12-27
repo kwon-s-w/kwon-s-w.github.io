@@ -1,3 +1,9 @@
+# Editor assets are served only through the authenticated Worker.
+.admin-assets/
+.admin-build-*/
+.wrangler/
+.dev.vars*
+.env.*
 # build output
 dist/
 # generated types

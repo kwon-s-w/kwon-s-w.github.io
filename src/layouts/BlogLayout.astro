@@ -8,21 +8,23 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
+const inEditor = Astro.url.pathname.startsWith("/admin");
+const home = inEditor ? "https://kwon-s-w.github.io/" : "/";
 ---
 
 <BaseLayout title={`${title} | Engineering Notes`} description={description}>
   <header class="site-header">
-    <a class="brand" href="/">
+    <a class="brand" href={home}>
       <span class="brand-mark">E.</span>
       <span>ENGINEERING NOTES</span>
     </a>
     <nav class="main-nav">
-      <a href="/#about">About</a>
-      <a href="/#focus">Focus</a>
-      <a href="/blog/">Writing</a>
+      <a href={home+"#about"}>About</a>
+      <a href={home+"#focus"}>Focus</a>
+      <a href={home+"blog/"}>Writing</a>
       <a href="#contact">Contact</a>
     </nav>
-    <a class="header-link" href="/blog/">Explore Notes <span>↗</span></a>
+    <a class="header-link" href={home+"blog/"}>Explore Notes <span>↗</span></a>
   </header>
 
   <main class="blog section-container">
@@ -31,13 +33,14 @@ const { title, description } = Astro.props;
 
   <footer class="site-footer" id="contact">
     <div>
-      <a class="brand" href="/">
+      <a class="brand" href={home}>
         <span class="brand-mark">E.</span>
         <span>ENGINEERING NOTES</span>
       </a>
       <p>Built with curiosity and a passion for engineering.</p>
     </div>
     <div class="footer-right">
+      {!inEditor && <a href="/admin/" rel="nofollow">글 관리 ↗</a>}
       <span>SEOUL, SOUTH KOREA</span>
       <span>© 2026 ENGINEERING NOTES</span>
     </div>

@@ -1,7 +1,8 @@
 import { themeFor } from "../lib/themes";
 import { prepareMedia } from "./media";
 import topics from "../topics.json";
-import { publish, type Files } from "./publish";
+import { request, saveRemote, type Files, type Action } from "./publish";
+import { parse } from "yaml";
 import MarkdownIt from "markdown-it";
 
 const form = document.querySelector<HTMLFormElement>("#editor")!;
@@ -15,8 +16,84 @@ const newFile = document.querySelector<HTMLAnchorElement>("#new-file")!;
 const storageKey = "engineering-notes:local-draft";
 const names = ["slug", "title", "pubDate", "group", "category", "tags", "description", "body"];
 const studio = document.querySelector<HTMLElement>("#studio")!;
-const inventory: {slug:string,topic?:string}[] = JSON.parse(studio.dataset.inventory!);
-const token = document.querySelector<HTMLInputElement>("#token")!;
+type Entry = { slug:string, topic?:string, path:string };
+type Snapshot = {head:string,topics:typeof topics,posts:string[]};
+let inventory: Entry[] = [];
+let editing: Entry | undefined;
+let original: Record<string,unknown> = {};
+const postList = document.querySelector<HTMLElement>("#posts")!;
+const newPost = document.querySelector<HTMLButtonElement>("#new-post")!;
+function editMode(entry?:Entry) {
+  editing=entry;
+  field("slug").readOnly=!!entry;
+  newPost.hidden=!entry;
+  document.querySelector("#editor-heading")!.textContent=entry ? "글 수정" : "새 글 작성";
+  form.querySelector("button[value=publish]")!.textContent=entry ? "변경사항 발행 ↗" : "발행하기 ↗";
+}
+function renderPosts() {
+  postList.replaceChildren();
+  for (const entry of inventory) {
+    const row=document.createElement("div");
+    const edit=document.createElement("button");
+    edit.textContent=entry.path.slice("src/content/blog/".length)+" · 수정";
+    edit.onclick=async()=>{
+      if((body.value || field("title").value) && !confirm("현재 입력을 교체하고 선택한 글을 열까요?"))return;
+      studio.inert=true;
+      try {
+        const params=new URLSearchParams({path:entry.path,head:studio.dataset.head!});
+        const {text}=await request<{text:string}>("post?"+params);
+        const parts=text.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n([\s\S]*)$/);
+        if(!parts) throw Error("원본 형식을 확인하세요.");
+        const meta=parse(parts[1]);
+        const topic=String(meta.topic || entry.topic || "").split("/");
+        const parent=topics.find(t=>t.id===topic[0]) || topics.find(t=>t.children.some(c=>c.name===meta.category));
+        const child=parent?.children.find(c=>c.id===topic[1] || c.name===meta.category);
+        discardAttachments();
+        original=meta;
+        editMode(entry);
+        for (const name of ["title","description","pubDate"]) field(name).value=String(meta[name]??"").slice(0,name==="pubDate"?10:undefined);
+        field("slug").value=meta.slug || entry.slug;
+        field("tags").value=(meta.tags || []).join(", ");
+        draft.checked=!!meta.draft;
+        body.value=parts[2].replace(/^\r?\n/,"");
+        selectTopic(parent?.id,child?.id);
+        if(!child)category.selectedIndex=-1;
+        refresh();
+        status.textContent=child?"수정 중입니다. 저장하면 기존 파일이 갱신됩니다.":"발행 전에 분류를 선택하세요.";
+        studio.scrollIntoView();
+      }catch(error){status.textContent=String(error);}
+      finally{studio.inert=false;}
+    };
+    const remove=document.createElement("button");
+    remove.textContent="삭제";
+    remove.onclick=async()=>{
+      if(dirty){status.textContent="분류 변경을 먼저 저장하세요.";return;}
+      if(!confirm(entry.path+" 글을 저장소에서 삭제하고 블로그에 반영할까요?"))return;
+      if(await send(new Map([[entry.path,""]]),status,"delete")){
+        inventory=inventory.filter(p=>p.path!==entry.path);
+        if(editing===entry)resetPost();
+        renderPosts();
+      }
+    };
+    row.append(edit,remove);
+    postList.append(row);
+  }
+}
+function discardAttachments(){
+  for(const file of attachments.values()) URL.revokeObjectURL(file.url);
+  attachments.clear();
+  mediaStatus.textContent="";
+}
+function resetPost(){
+  original={};
+  form.reset();
+  discardAttachments();
+  editMode();
+  selectTopic();
+  field("pubDate").value=today();
+  refresh();
+}
+newPost.onclick=()=>{if(confirm("현재 입력을 비우고 새 글을 작성할까요?"))resetPost();};
 const topicStatus = document.querySelector<HTMLOutputElement>("#topic-status")!;
 const group = form.querySelector<HTMLSelectElement>("[name=group]")!;
 const category = form.querySelector<HTMLSelectElement>("[name=category]")!;
@@ -51,8 +128,6 @@ function selectTopic(parent = group.value, child = category.value) {
 }
 selectTopic();
 group.onchange = () => selectTopic();
-document.querySelector("#forget")!.addEventListener("click", () => token.value = "");
-window.addEventListener("pagehide", () => token.value = "");
 form.querySelectorAll<HTMLButtonElement>("[data-level]").forEach(button => {
   button.onclick = () => {
     const sub = button.dataset.level === "1";
@@ -144,7 +219,8 @@ const defaultImage = markdown.renderer.rules.image!;
 markdown.renderer.rules.image = (tokens, index, options, env, self) => {
   const src = tokens[index].attrGet("src") ?? "";
   if (attachments.has(src)) tokens[index].attrSet("src",attachments.get(src)!.url);
-  else if (!src.startsWith("/images/")) return "[외부 이미지는 미리보기에서 숨김]";
+  else if (src.startsWith("/images/")) tokens[index].attrSet("src","https://kwon-s-w.github.io"+src);
+  else return "[외부 이미지는 미리보기에서 숨김]";
   return defaultImage(tokens, index, options, env, self);
 };
 
@@ -173,25 +249,51 @@ function today() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 field("pubDate").value = today();
-try {
-  const cached = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-  if (cached) {
-    for (const name of names) field(name).value = cached[name] ?? "";
-    selectTopic(cached.group,cached.category);
-    draft.checked = cached.draft === true;
-    status.textContent = "이 브라우저의 임시 글을 불러왔습니다.";
+async function initialize(){
+  try {
+    const state=await request<Snapshot>("state");
+    studio.dataset.head=state.head;
+    topics.splice(0,topics.length,...state.topics);
+    inventory=state.posts.map(path=>({
+      path,slug:path.split("/").pop()!.slice(0,-3),
+      topic:path.split("/").slice(3,-1).join("/"),
+    }));
+    selectTopic();
+    renderPosts();
+    studio.inert=false;
+    status.textContent="";
+  } catch(error) {
+    status.textContent=String(error)+" · kwon-s-w로 다시 로그인하거나 앱의 저장소 권한을 확인하세요.";
+    return;
   }
-} catch {
-  status.textContent = "임시 글을 불러올 수 없습니다. 다운로드로 보관하세요.";
+  try {
+    const cached=JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    if(cached && !cached.editing) {
+      for (const name of names) field(name).value = cached[name] ?? "";
+      selectTopic(cached.group,cached.category);
+      draft.checked = cached.draft === true;
+      status.textContent = "이 브라우저의 임시 글을 불러왔습니다.";
+    } else if(cached?.editing) {
+      if(confirm("임시저장한 수정본을 불러올까요?")){
+        const saved=inventory.find(entry=>entry.path===cached.editing);
+        for(const name of names)field(name).value=cached[name] ?? "";
+        selectTopic(cached.group,cached.category);
+        draft.checked=cached.draft===true;
+        if(saved && cached.head===state.head){original=cached.original;editMode(saved);}
+        else {status.textContent="저장소가 변경되어 새 글로 복구했습니다. 최근 원문을 먼저 확인하세요.";}
+      }
+    }
+  } catch {status.textContent="임시저장 데이터를 확인하세요.";}
+  refresh();
 }
-refresh();
+void initialize();
 preview.addEventListener("toggle", refresh);
 form.addEventListener("input", () => { status.textContent = ""; refresh(); });
 
 document.querySelector("#save")!.addEventListener("click", () => {
   const values = Object.fromEntries(names.map(name => [name, field(name).value]));
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ ...values, draft: draft.checked }));
+    localStorage.setItem(storageKey, JSON.stringify({ ...values, draft: draft.checked, editing:editing?.path, original, head:studio.dataset.head }));
     status.textContent = "현재 브라우저에 임시저장했습니다. 공용 기기라면 작업 후 지워 주세요.";
   } catch {
     status.textContent = "기기 저장에 실패했습니다. 파일로 다운로드하세요.";
@@ -204,8 +306,7 @@ document.querySelector("#clear")!.addEventListener("click", () => {
     for (const attachment of attachments.values()) URL.revokeObjectURL(attachment.url);
     attachments.clear();
     mediaStatus.textContent = "";
-    form.reset();
-    selectTopic();
+    resetPost();
     field("pubDate").value = today();
     refresh();
     status.textContent = "임시 글을 지웠습니다.";
@@ -245,6 +346,7 @@ form.addEventListener("submit", async event => {
   }
   const tags = field("tags").value.split(",").map(tag => tag.trim()).filter(Boolean);
   const meta = {
+    ...original,
     title: field("title").value.trim(),
     description: field("description").value.trim(),
     pubDate: field("pubDate").value,
@@ -258,13 +360,22 @@ form.addEventListener("submit", async event => {
   const file = ["---", ...yaml, "---", "", body.value, ""].join("\n");
   if ((event.submitter as HTMLButtonElement)?.value === "publish") {
     if (draft.checked) { status.textContent = "발행하려면 초안 표시를 해제하세요."; return; }
-    if (inventory.some(p => p.slug === meta.slug)) { status.textContent = "이미 있는 글 주소입니다."; return; }
-    const files:Files = new Map([["src/content/blog/"+meta.topic+"/"+meta.slug+".md",file]]);
+    if (inventory.some(p => p !== editing && p.slug === meta.slug)) { status.textContent = "이미 있는 글 주소입니다."; return; }
+    const path=editing?.path ?? "src/content/blog/"+meta.topic+"/"+meta.slug+".md";
+    const files:Files = new Map([[path,file]]);
     for (const [path,attachment] of attachments) if (body.value.includes(path)) files.set("public"+path,attachment.file);
-    if (body.value.match(/\/(?:images|videos)\/upload-[\w-]+\.\w+/g)?.some(path => !attachments.has(path))) {
+    if (body.value.match(/\/(?:images|videos)\/upload-[\w-]+\.\w+/g)?.some(path => !attachments.has(path) && !editing)) {
       status.textContent = "임시저장한 첨부 파일을 다시 선택하고 이전 경로를 지워 주세요."; return;
     }
-    if (await send(files,"Publish "+meta.slug,status)) inventory.push({slug:meta.slug,topic:meta.topic});
+    if(await send(files,status,editing?"edit":"create")){
+      const entry={slug:meta.slug,topic:meta.topic,path};
+      if(editing)inventory.splice(inventory.indexOf(editing),1,entry);
+      else inventory.push(entry);
+      original=meta;
+      discardAttachments();
+      editMode(entry);
+      renderPosts();
+    }
     return;
   }
   const filename = field("slug").value + ".md";
@@ -286,22 +397,17 @@ form.addEventListener("submit", async event => {
 });
 
 document.querySelector("#save-topics")!.addEventListener("click",async()=>{
-  if (dirty) await send(new Map(),"Update blog categories",topicStatus);
+  if (dirty) await send(new Map(),topicStatus);
   else topicStatus.textContent = "저장할 변경사항이 없습니다.";
 });
-async function send(files:Files, message:string, output:HTMLOutputElement) {
-  if (!token.value.trim()) {
-    document.querySelector<HTMLDetailsElement>(".access")!.open = true;
-    token.focus();
-    output.textContent = "먼저 GitHub 토큰을 입력하세요.";
-    return false;
-  }
+async function send(files:Files, output:HTMLOutputElement, mode:Action="topics") {
   if (dirty) files.set("src/topics.json",JSON.stringify(topics,null,2)+"\n");
-  if (!confirm("main에 저장하고 공개 배포할까요? ("+files.size+"개 파일)")) return false;
-  form.inert = true;
+  if (mode!=="delete" && !confirm("main에 저장하고 공개 배포할까요? ("+files.size+"개 파일)")) return false;
+  studio.inert = true;
+  postList.inert=true;
   output.textContent = "GitHub에 저장 중…";
   try {
-    studio.dataset.head = await publish(token.value.trim(),studio.dataset.head!,files,message);
+    studio.dataset.head = await saveRemote(studio.dataset.head!,files,mode);
     dirty = false;
     topicStatus.textContent = "";
     output.textContent = "GitHub 저장 완료 · Actions에서 배포 결과를 확인하세요.";
@@ -309,5 +415,5 @@ async function send(files:Files, message:string, output:HTMLOutputElement) {
   } catch(error) {
     output.textContent = String(error);
     return false;
-  } finally { form.inert = false; token.value = ""; }
+  } finally { studio.inert = false; postList.inert=false; }
 }

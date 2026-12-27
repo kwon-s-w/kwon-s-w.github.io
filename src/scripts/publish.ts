@@ -1,44 +1,33 @@
-const apiRoot = "https://api.github.com/repos/kwon-s-w/kwon-s-w.github.io/git/";
 export type Files = Map<string, string | File>;
 
-export async function publish(token: string, expected: string, files: Files, message: string) {
-  async function api(path: string, data?: object, method = data ? "POST" : "GET") {
-    const result = await fetch(apiRoot + path, {
-      method, cache: "no-store", redirect: "error",
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: data && JSON.stringify(data),
+export type Action = "create" | "edit" | "delete" | "topics";
+
+export async function request<T>(route: string, body?: object): Promise<T> {
+  const res = await fetch("/api/"+route,{
+    method:body ? "POST" : "GET",
+    headers:body ? {"Content-Type":"application/json"} : {},
+    body:body ? JSON.stringify(body) : undefined,
+    cache:"no-store",redirect:"error",
+  });
+  if(res.status===401) throw Error("로그인이 만료되었습니다. 임시저장 후 다시 로그인하세요.");
+  if(res.status===409 || res.status===422) throw Error("저장소가 변경됐습니다. 임시저장 후 새로고침하세요.");
+  if(!res.ok) throw Error("저장소에 접근할 수 없습니다. 앱 설치와 권한을 확인하세요. ("+res.status+")");
+  return res.json();
+}
+
+export async function saveRemote(expected:string, changes:Files, mode:Action) {
+  const files=[];
+  for (const [path,value] of changes) {
+    if (typeof value === "string") { files.push({path,content:value}); continue; }
+    const content = await new Promise<string>((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(value);
     });
-    if (!result.ok) {
-      const hint = result.status === 401 ? "토큰 또는 만료일을 확인하세요."
-        : [403,404].includes(result.status) ? "저장소 선택과 Contents 쓰기 권한을 확인하세요."
-        : "최신 배포를 확인하고 새로고침하세요.";
-      throw new Error("GitHub " + result.status + " · " + hint);
-    }
-    return result.json();
+    const {sha}=await request<{sha:string}>("blob",{content,encoding:"base64"});
+    files.push({path,blob:sha});
   }
-  const head = (await api("ref/heads/main")).object.sha;
-  if (!expected || expected !== head) throw new Error("저장소가 변경됐습니다. 글을 임시저장하고 최신 배포 후 새로고침하세요.");
-  const base = (await api("commits/" + head)).tree.sha;
-  const tree = [];
-  for (const [path, value] of files) {
-    const entry = {path, mode:"100644", type:"blob"};
-    if (typeof value === "string") tree.push({...entry, content:value});
-    else {
-      const content = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(reader.error);
-        reader.onload = () => {
-          const data = String(reader.result);
-          resolve(data.slice(data.indexOf(",") + 1));
-        };
-        reader.readAsDataURL(value);
-      });
-      const blob = await api("blobs", {content, encoding:"base64"});
-      tree.push({...entry, sha:blob.sha});
-    }
-  }
-  const next = await api("trees",{base_tree:base,tree});
-  const commit = await api("commits",{message,tree:next.sha,parents:[head]});
-  await api("refs/heads/main",{sha:commit.sha,force:false},"PATCH");
-  return commit.sha;
+  const result=await request<{head:string}>("save",{expected,files,mode});
+  return result.head;
 }
