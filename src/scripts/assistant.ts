@@ -5,7 +5,8 @@ type Row = {
 };
 type Usage = {rows:Row[]};
 type Result = {text:string; amount:number; input:number; output:number; tracked:boolean; truncated:boolean};
-type Topics = {id:string;name:string;children:{id:string;name:string}[]}[];
+import {branches,type Topic} from "../lib/topics";
+import type {topicManager} from "./topic-manager";
 const labels = {cloudflare:"Cloudflare AI", openai:"OpenAI", claude:"Claude"};
 const byId = <T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById("ai-"+id) as T;
 const button = (id:string)=>byId<HTMLButtonElement>(id);
@@ -53,7 +54,7 @@ function parse(text:string){
   return {body:match[5].trim(),meta:{title:match[1].trim(),description:match[2].trim(),tags:match[3].trim(),topic:match[4].trim()}};
 }
 
-export function mountAssistant(topics:Topics, selectTopic:(group:string,sub:string)=>void) {
+export function mountAssistant(topics:Topic[], manager:ReturnType<typeof topicManager>) {
   const provider=byId<HTMLSelectElement>("provider");
   provider.value="cloudflare";
   const selected=()=>provider.value as Provider;
@@ -66,13 +67,24 @@ export function mountAssistant(topics:Topics, selectTopic:(group:string,sub:stri
   const field=(key:string)=>form.elements.namedItem(key) as HTMLInputElement;
   const post=()=>field("title").value+"\n"+field("body").value;
   const budget=(p:string)=>limits.elements.namedItem(p) as HTMLInputElement;
+  const classify=document.querySelector<HTMLButtonElement>("#ai-classify")!;
+  const classification=document.getElementById("classify-note")!;
+  const article=()=>[field("title").value,field("description").value,field("body").value].join("\n").trim();
+  function chooseTopic(path:string){
+    const cleaned=path.trim().replace(/^[*\x60"']+|[*\x60"']+$/g,"").split(/\s+\(/)[0];
+    const row=branches(topics).find(r=>r.path===cleaned);
+    if(!row)return "등록된 분류와 일치하지 않아 현재 선택을 유지했습니다.";
+    manager.select(row.key);
+    return "선택한 분류 · "+row.names.join(" › ")+" (발행 전 변경 가능)";
+  }
   let rows:Row[]=[], busy=false;
   function sync(){
     const p=selected(),row=rows.find(r=>r.provider===p);
     const reason=!row?"설정을 확인 중입니다.":!row.ready?"연결되지 않았습니다. 관리자 서버의 키와 설정을 확인하세요.":
       !row.budget?"사용량 및 예산 관리에서 월 예산을 설정하세요.":row.total>=row.budget?"현재 한도를 모두 사용했습니다.":"";
     byId("model").textContent=(row?row.model+" · ":"")+(reason || (p==="cloudflare"?"일일 무료 한도 내 사용":"요청할 때마다 비용 확인이 필요합니다."));
-    button("run").disabled=busy||!!reason;
+    button("run").disabled=classify.disabled=busy||!!reason;
+    classify.textContent=busy?"처리 중…":"AI 자동 분류 · "+labels[p];
     for(const control of [provider,task,prompt,include,source,button("file-button"),button("clear")])control.disabled=busy;
     button("run").textContent=busy?"처리 중…":labels[p]+"로 실행";
   }
@@ -132,15 +144,21 @@ export function mountAssistant(topics:Topics, selectTopic:(group:string,sub:stri
     byId("source-wrap").hidden=byId("result").hidden=true;
     include.checked=false;provider.value="cloudflare";sync();
   };
-  button("run").onclick=async()=>{
+  classify.onclick=()=>void run(true);
+  button("run").onclick=()=>void run(false);
+  async function run(onlyTopic:boolean){
+    const note=onlyTopic?classification:byId("message");
+    const before=[article(),field("slug").value,manager.current?.key];
+    const options=branches(topics);
     const p=selected(),row=rows.find(r=>r.provider===p);
     if(busy||!row)return;
     const data={
-      id:crypto.randomUUID(),provider:p,task:task.value,instruction:prompt.value.trim(),
-      topics:topics.flatMap(t=>t.children.map(c=>t.id+"/"+c.id+" ("+t.name+" / "+c.name+")")).join("\n"),
-      source:[source.value,include.checked?post():""].join("\n").trim()
+      id:crypto.randomUUID(),provider:p,task:onlyTopic?"classify":task.value,instruction:onlyTopic?"":prompt.value.trim(),
+      topics:options.map(row=>row.path+" ("+row.names.join(" › ")+")").join("\n"),
+      source:onlyTopic?before[0] as string:[source.value,include.checked?post():""].join("\n").trim()
     };
-    if(!data.instruction&&!data.source){note.textContent="요청을 입력하거나 자료를 선택하세요.";return;}
+    if(!options.length){note.textContent="카테고리 관리에서 분류를 먼저 추가하세요.";return;}
+    if(!data.instruction&&!data.source){note.textContent=onlyTopic?"제목이나 설명, 본문을 먼저 입력하세요.":"요청을 입력하거나 자료를 선택하세요.";return;}
     busy=true;sync();note.textContent="한도 확인 중…";
     try{
       const {model,hold}=await api<{model:string;hold:number}>("quote",data);
@@ -151,6 +169,11 @@ export function mountAssistant(topics:Topics, selectTopic:(group:string,sub:stri
       }
       note.textContent=labels[p]+"에서 작성 중…";
       const res=await api<Result>("generate",paid?{...data,confirm:p,limit:hold,model}:data);
+      const unchanged=before[0]===article()&&before[1]===field("slug").value&&before[2]===manager.current?.key
+        && !document.getElementById("studio")!.inert;
+      const path=res.text.match(/^\s*\**TOPIC\**\s*[:：]\s*(.+)$/im)?.[1]??(onlyTopic?res.text:"");
+      const selected=unchanged?()=>chooseTopic(path):()=>"요청 중 글이나 분류가 바뀌어서 자동 선택하지 않았습니다.";
+      if(onlyTopic){note.textContent=selected();return;}
       output.value=res.text;
       const proposal=parse(res.text);
       byId("result").hidden=false;
@@ -158,6 +181,7 @@ export function mountAssistant(topics:Topics, selectTopic:(group:string,sub:stri
       button("body").disabled=button("append").disabled=!proposal.body || data.task==="metadata";
       note.textContent=labels[p]+" · "+(res.tracked?"입력 "+res.input+" / 출력 "+res.output+" 토큰 · 예상 ":"사용량 확인 중 · 임시 차감 ")+format(p,res.amount)
         +(res.truncated?"\n응답 길이 한도에 도달했습니다. 완성 여부를 확인하세요.":"");
+      if(data.task==="draft"||data.task==="metadata")note.textContent+="\n"+selected();
     }catch(e){note.textContent=message(e);}
     finally{provider.value="cloudflare";await reload();busy=false;sync();}
   };
@@ -167,9 +191,7 @@ export function mountAssistant(topics:Topics, selectTopic:(group:string,sub:stri
     if(mode==="meta"&&meta){
       if(!confirm("현재 글의 제목, 설명, 태그와 일치하는 분류를 변경할까요?"))return;
       for(const key of ["title","description","tags"] as const)if(meta[key])field(key).value=meta[key];
-      const [group,category]=meta.topic.split("/");
-      if(topics.find(t=>t.id===group)?.children.some(c=>c.id===category))selectTopic(group,category);
-      else note.textContent="추천 분류가 없어 기존 분류를 유지했습니다.";
+      note.textContent=chooseTopic(meta.topic);
     }else if(body){
       if(mode==="body"&&field("body").value&&!confirm("현재 본문을 AI 제안으로 교체할까요?"))return;
       field("body").value=mode==="append"&&field("body").value?field("body").value+"\n\n"+body:body;

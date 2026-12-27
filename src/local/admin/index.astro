@@ -27,15 +27,26 @@ const github = `https://github.com/${project}`;
       <label>제목<input name="title" required placeholder="글 제목" /></label>
       <label>파일명 (.md 제외)<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" title="영문 소문자, 숫자와 하이픈" placeholder="my-first-post" /></label>
       <label class="wide">설명<input name="description" required placeholder="한두 문장으로 요약하세요" /></label>
-      <label>대분류<select name="group" required></select></label>
-      <label>소분류<select name="category" required></select></label>
+      <div id="topic-levels" class="wide"></div>
+      <div class="wide toolbar">
+        <output id="topic-path" aria-live="polite"></output>
+        <button id="ai-classify" type="button" disabled>AI 자동 분류</button>
+        <small id="classify-note" aria-live="polite">선택한 AI에 제목, 설명, 본문과 분류 목록을 보내 분류만 선택합니다.</small>
+      </div>
       <details class="wide" id="manage">
         <summary>카테고리 관리</summary>
-        <p>위에서 선택한 분류를 관리합니다. 변경사항은 분류 저장 또는 글 발행 시 적용됩니다. 글이 있는 분류는 삭제할 수 없습니다.</p>
-        {["대분류","소분류"].map((title,i) => <div class="toolbar">
-          <strong>{title}</strong>
-          {["추가","이름 변경","삭제"].map((action,j) => <button type="button" data-level={i} data-action={j}>{action}</button>)}
-        </div>)}
+        <p>분류 이름을 눌러 선택하세요. 옆의 ＋로 하위 분류를 추가합니다. 변경 후 ‘분류만 저장’을 누르거나 글을 발행하세요.</p>
+        <button type="button" id="topic-root">＋ 최상위 분류 추가</button>
+        <div id="topic-tree"></div>
+        <div class="toolbar">
+          <strong>선택한 분류</strong>
+          <button type="button" data-operation="rename">이름 변경</button>
+          <button type="button" data-operation="up">위로</button>
+          <button type="button" data-operation="down">아래로</button>
+          <button type="button" data-operation="remove">삭제</button>
+        </div>
+        <label>이동할 상위 분류<select id="topic-target"></select></label>
+        <button type="button" data-operation="move">분류 이동</button>
         <fieldset>
           <legend>대분류 색상과 아이콘</legend>
           {themes.map(theme => <label class="choice">
@@ -91,6 +102,19 @@ const github = `https://github.com/${project}`;
 </script>
 
 <style>
+  #topic-levels {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  #topic-path {overflow-wrap:anywhere;flex:1;min-width:120px}
+  #classify-note {flex-basis:100%;line-height:1.6}
+  #topic-tree {margin:14px 0;max-height:380px;overflow:auto}
+  #topic-tree :global(div) {display:flex;align-items:center;gap:5px;margin-block:4px}
+  #topic-tree :global(button) {color:inherit;cursor:pointer;background:var(--bg);border:1px solid var(--border);border-radius:5px;min-width:34px;padding:9px}
+  #topic-tree :global(.choose) {flex:1;text-align:left;overflow-wrap:anywhere}
+  #topic-tree :global(button:hover), #topic-tree :global([aria-pressed=true]) {color:var(--accent);border-color:var(--accent)}
+  #topic-levels :global(label) {min-width:0;font-size:14px;color:#c6d0e3}
+  #topic-levels :global(select) {display:block;margin-top:8px;font-size:16px;padding:12px;color:inherit;color-scheme:dark;background:var(--surface);width:100%;border:1px solid var(--border);border-radius:6px}
+  #topic-target {margin-bottom:12px}
+  #manage button:disabled, #ai-classify:disabled {opacity:.55;cursor:not-allowed}
+  @media(max-width:650px){#topic-levels{grid-template-columns:minmax(0,1fr)}}
   .intro, .toolbar, .edit { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
   .intro, .edit { justify-content: space-between; }
   .signout { display:flex; align-items:center; margin:0; color:var(--accent); }

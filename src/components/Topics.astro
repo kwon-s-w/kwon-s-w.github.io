@@ -3,23 +3,63 @@ import TopicIcon from "./TopicIcon.astro";
 import type { getPublishedPosts } from "../lib/blog";
 interface Props { articles: Awaited<ReturnType<typeof getPublishedPosts>> }
 const { articles } = Astro.props;
-const groups = [...new Set(articles.map(a => a.group))].sort();
+const groups = [...new Set(articles.map(a=>a.group))].sort((a,b)=>
+  Math.min(...articles.filter(i=>i.group===a).map(i=>i.order))-
+  Math.min(...articles.filter(i=>i.group===b).map(i=>i.order)));
+function subtrees(group:string) {
+  const nodes=new Map<string,{path:string;name:string;depth:number;count:number;hasChildren:boolean}>();
+  const posts=articles.filter(a=>a.group===group).sort((a,b)=>a.order-b.order);
+  for(const {trail} of posts) {
+    for(let i=1;i<trail.length;i++){
+      const path=trail.slice(1,i+1).join(" / ");
+      const node=nodes.get(path)??{path,name:trail[i],depth:i,count:0,hasChildren:false};
+      node.count++;
+      node.hasChildren ||= i<trail.length-1;
+      nodes.set(path,node);
+    }
+  }
+  return [...nodes.values()];
+}
 ---
 <nav aria-label="카테고리" class="topics">
   {groups.map(group => {
     const items = articles.filter(a => a.group === group);
-    const children = [...new Set(items.map(a => a.child).filter(Boolean))].sort();
+    const children=subtrees(group);
     const url = "/blog/?group=" + encodeURIComponent(group);
     const { theme } = items[0];
     return <section style={{ "--topic": theme.color }}>
       <a href={url}><span class="symbol"><TopicIcon theme={theme} size={21} /></span>{group}<small>{items.length}</small></a>
-      {children.map(child => <a class="child" href={url + "&sub=" + encodeURIComponent(child)}>
-        {child}<small>{items.filter(a => a.child === child).length}</small>
-      </a>)}
+      {children.map(({path,name,depth,count,hasChildren}) => (
+        <div class="branch" data-depth={depth} style={{"--indent":Math.min(depth-1,5)*12+"px"}}>
+          {hasChildren && <button type="button" aria-label={name+" 하위 분류 접기/펼치기"} aria-expanded="true">▾</button>}
+          <a class="child" href={url+"&sub="+encodeURIComponent(path)}>{name}<small>{count}</small></a>
+        </div>
+      ))}
     </section>
   })}
 </nav>
+<script>
+  for(const section of document.querySelectorAll(".topics section")){
+    const rows=[...section.querySelectorAll<HTMLElement>(".branch")];
+    for(const button of section.querySelectorAll("button")){
+      button.onclick=()=>{
+        const open=button.getAttribute("aria-expanded")!=="true";
+        button.setAttribute("aria-expanded",String(open));
+        button.textContent=open?"▾":"▸";
+        let folded=Infinity;
+        for(const row of rows){
+          const depth=Number(row.dataset.depth);
+          row.hidden=depth>folded;
+          if(!row.hidden)folded=row.querySelector('[aria-expanded="false"]')?depth:Infinity;
+        }
+      };
+    }
+  }
+</script>
 <style>
+  .branch:not([hidden]) {display:flex;align-items:center;margin-left:calc(17px + var(--indent));border-left:1px solid color-mix(in srgb,var(--topic) 32%,transparent)}
+  .branch button {flex:none;color:var(--topic);font-size:15px;background:none;cursor:pointer;width:30px;padding:6px 0;border:0}
+  .branch button + .child {padding-left:0}
   .topics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-bottom:36px}
   section {
     background:linear-gradient(120deg,color-mix(in srgb,var(--topic) 8%,transparent),transparent),var(--surface);
@@ -29,7 +69,7 @@ const groups = [...new Set(articles.map(a => a.group))].sort();
   section:is(:hover,:focus-within) {border-color:var(--topic)}
   a {display:flex;align-items:center;gap:12px;font-weight:650;padding:6px 0;overflow-wrap:anywhere;color:var(--topic)}
   .symbol {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:color-mix(in srgb,var(--topic) 11%,transparent)}
-  .child {font-size:14px;color:#c2cee1;font-weight:400;margin-left:17px;padding-left:30px;border-left:1px solid color-mix(in srgb,var(--topic) 32%,transparent)}
+  .child {font-size:14px;color:#c2cee1;font-weight:400;flex:1;min-width:0;padding-left:30px}
   small {font:13px var(--mono);margin-left:auto}
   a:hover {color:white}
 </style>

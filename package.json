@@ -12,7 +12,7 @@
     "astro": "astro",
     "admin:build": "node admin/build.mjs",
     "admin:deploy": "npm run admin:build && wrangler deploy --config admin/wrangler.jsonc",
-    "admin:test": "node --test admin/worker.test.mjs admin/ai.test.mjs"
+    "admin:test": "node --test admin/worker.test.mjs admin/ai.test.mjs admin/topics.test.mjs"
   },
   "dependencies": {
     "astro": "^7.5.2",
