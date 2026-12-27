@@ -12,11 +12,12 @@
     "astro": "astro",
     "admin:build": "node admin/build.mjs",
     "admin:deploy": "npm run admin:build && wrangler deploy --config admin/wrangler.jsonc",
-    "admin:test": "node --test admin/worker.test.mjs"
+    "admin:test": "node --test admin/worker.test.mjs admin/ai.test.mjs"
   },
   "dependencies": {
     "astro": "^7.5.2",
     "markdown-it": "^15.2.0",
+    "pdfjs-dist": "6.5.438",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

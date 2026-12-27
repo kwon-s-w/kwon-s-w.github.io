@@ -1,3 +1,4 @@
+import { mountAssistant } from "./assistant";
 import { themeFor } from "../lib/themes";
 import { prepareMedia } from "./media";
 import topics from "../topics.json";
@@ -252,8 +253,8 @@ field("pubDate").value = today();
 async function initialize(){
   try {
     const state=await request<Snapshot>("state");
-    studio.dataset.head=state.head;
     topics.splice(0,topics.length,...state.topics);
+    studio.dataset.head=state.head;
     inventory=state.posts.map(path=>({
       path,slug:path.split("/").pop()!.slice(0,-3),
       topic:path.split("/").slice(3,-1).join("/"),
@@ -261,6 +262,7 @@ async function initialize(){
     selectTopic();
     renderPosts();
     studio.inert=false;
+    mountAssistant(topics,selectTopic);
     status.textContent="";
   } catch(error) {
     status.textContent=String(error)+" · kwon-s-w로 다시 로그인하거나 앱의 저장소 권한을 확인하세요.";
@@ -279,7 +281,7 @@ async function initialize(){
         for(const name of names)field(name).value=cached[name] ?? "";
         selectTopic(cached.group,cached.category);
         draft.checked=cached.draft===true;
-        if(saved && cached.head===state.head){original=cached.original;editMode(saved);}
+        if(saved && cached.head===studio.dataset.head){original=cached.original;editMode(saved);}
         else {status.textContent="저장소가 변경되어 새 글로 복구했습니다. 최근 원문을 먼저 확인하세요.";}
       }
     }

@@ -1,0 +1,105 @@
+---
+const providers = [["cloudflare","Cloudflare AI"],["openai","OpenAI"],["claude","Claude"]];
+---
+<section id="assistant" aria-label="AI 글쓰기 도우미">
+  <div class="heading">
+    <span class="section-kicker">AI ASSISTANT</span>
+    <span id="ai-total">사용량 확인 중…</span>
+  </div>
+  <details id="ai-usage">
+    <summary>사용량 및 예산 관리</summary>
+    <div class="meters">
+      {providers.map(([id,label])=><div class="meter" id={"meter-"+id}>
+        <strong>{label}</strong>
+        <span class="connection">연결 확인 중</span>
+        <progress max="1" value="0" aria-label={label+" 사용량"}></progress>
+        <b></b><small></small>
+      </div>)}
+    </div>
+    <small>이 편집기에서 요청한 사용량만 집계합니다. Cloudflare는 매일, 유료 예산은 매월 UTC 기준으로 초기화됩니다. 외부 사용량과 실제 청구액은 각 서비스에서 확인하세요.</small>
+    <form id="ai-limits">
+      {providers.slice(1).map(([id,label])=><label>{label} 월 예산 (USD)
+        <input name={id} type="number" required min="0" max="100" step="0.01" value="0" />
+      </label>)}
+      <button id="ai-set" disabled>예산 저장</button>
+      <button type="button" id="ai-reload">새로고침</button>
+    </form>
+    <small>0달러는 사용 중지입니다. 저장한 월 예산은 다음 달에도 유지됩니다. 응답을 확인할 수 없는 요청은 한도에서 계속 차감합니다. API 키는 개인 Worker의 Secrets에 등록하세요.</small>
+    <output id="ai-settings-msg" aria-live="polite"></output>
+  </details>
+  <details id="ai-compose" open>
+    <summary>AI 글쓰기 도우미</summary>
+    <div class="fields">
+      <label>서비스
+        <select id="ai-provider" autocomplete="off">
+          {providers.map(([id,label])=><option value={id}>{label}{id==="cloudflare"?" · 기본":" · 유료"}</option>)}
+        </select>
+      </label>
+      <label>작업
+        <select id="ai-task">
+          <option value="draft">새 글 작성</option><option value="improve">내용 보완</option>
+          <option value="proof">맞춤법 교정</option><option value="summary">핵심 요약</option>
+          <option value="metadata">제목 · 태그 · 분류 추천</option><option value="series">시리즈 목차 구성</option>
+        </select>
+      </label>
+    </div>
+    <small id="ai-model"></small>
+    <label>요청 내용
+      <textarea id="ai-prompt" rows="3" maxlength="3000" placeholder="실습 기록을 개념, 명령어, 문제 해결 순으로 정리해 줘."></textarea>
+    </label>
+    <div class="row">
+      <button type="button" id="ai-file-button">자료 추가 · PDF / MD / TXT</button>
+      <input id="ai-file" type="file" accept=".pdf,.md,.txt,.markdown" multiple hidden />
+      <label class="check"><input type="checkbox" id="ai-current" /> 현재 제목과 본문 포함</label>
+    </div>
+    <label id="ai-source-wrap" hidden>참고 자료 · 전송 전 편집 가능
+      <textarea id="ai-source" rows="6"></textarea>
+    </label>
+    <small>실행하면 요청 내용, 분류 목록과 선택한 자료의 텍스트가 해당 AI에 전송됩니다. 비밀번호와 개인 정보를 먼저 지워 주세요. 첨부 이미지는 전송되지 않습니다.</small>
+    <div class="row">
+      <button class="primary" type="button" id="ai-run" disabled>초안 생성</button>
+      <button id="ai-clear" type="button">입력 및 결과 지우기</button>
+    </div>
+    <output id="ai-message" aria-live="polite"></output>
+    <div id="ai-result" hidden>
+      <label>AI 제안 · 적용 전 검토
+        <textarea id="ai-text" rows="10" readonly></textarea>
+      </label>
+      <div class="row">
+        <button type="button" id="ai-body">본문 교체</button>
+        <button type="button" id="ai-append">본문에 덧붙이기</button>
+        <button type="button" id="ai-meta">제목 · 설명 · 태그 · 분류 적용</button>
+      </div>
+      <small>적용한 내용은 아래 편집기에서 수정할 수 있습니다. 발행은 직접 진행하세요.</small>
+    </div>
+  </details>
+</section>
+<style>
+  #assistant {margin-top:28px;min-width:0;overflow-wrap:anywhere}
+  .heading,.row,.check {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  .heading {justify-content:space-between;margin-bottom:14px}
+  #ai-total,small,.connection {color:#a5afc1;font-size:13px;line-height:1.7}
+  details {border:1px solid var(--border);border-radius:8px;padding:16px 18px;margin-block:10px;background:var(--surface)}
+  summary,button {cursor:pointer;font-size:14px}
+  summary {font-weight:600}
+  summary::marker,output {color:var(--accent)}
+  .fields,.meters,form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end;margin-block:18px 10px}
+  .meters {grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+  .meter {border:1px solid var(--border);border-radius:6px;padding:14px;display:grid;gap:6px;font-size:14px}
+  .meter b {font:13px var(--mono);color:var(--accent)}
+  progress {height:6px;width:100%;accent-color:var(--accent)}
+  label {font-size:14px;color:#c6d0e3;min-width:0}
+  select,textarea,input[type=number],button {padding:11px 12px;background:var(--bg);color:inherit;border:1px solid var(--border);border-radius:6px;color-scheme:dark;font-family:inherit}
+  select,textarea,input[type=number] {width:100%;display:block;margin-top:7px;font-size:16px}
+  textarea {resize:vertical;line-height:1.7}
+  small,output {display:block;margin:8px 0 12px}
+  output {white-space:pre-line;font-size:14px;line-height:1.7}
+  output:empty {display:none}
+  .primary {background:var(--accent);color:var(--bg);font-weight:600}
+  .row {margin-block:14px}
+  button:hover {border-color:var(--accent)}
+  button:disabled {opacity:.5;cursor:not-allowed}
+  input {accent-color:var(--accent)}
+  [hidden] {display:none!important}
+  @media(max-width:650px){.meters,.fields,form{grid-template-columns:minmax(0,1fr)}details{padding:13px}.row{gap:8px}}
+</style>

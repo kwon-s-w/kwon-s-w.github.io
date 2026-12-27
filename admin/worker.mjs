@@ -1,4 +1,5 @@
 import { login, callback, logout, sessionToken, isOwner, redirect } from "./auth.mjs";
+import { assistant } from "./ai.mjs";
 import { api } from "./api.mjs";
 
 const blog="https://kwon-s-w.github.io";
@@ -27,6 +28,7 @@ async function route(request,env,call) {
   const token=await sessionToken(request,env);
   if(path.startsWith("/api/")){
     if(!token || !(await isOwner(token,call))) return new Response("로그인이 만료되었습니다.",{status:401});
+    if(path.startsWith("/api/ai/")) return assistant(request,env,call,path);
     return api(request,token,call);
   }
   if(path==="/" || path==="/admin") return redirect("/admin/");

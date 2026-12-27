@@ -5,6 +5,12 @@
   "compatibility_date": "2026-01-01",
   "workers_dev": true,
   "preview_urls": false,
+  "ai": { "binding": "AI" },
+  "d1_databases": [{
+    "binding": "METER",
+    "database_name": "engineering-notes-ai",
+    "database_id": "d494f926-9842-46d7-b55a-dd391b15c04c"
+  }],
   "assets": {
     "directory": "../.admin-assets",
     "binding": "ASSETS",
