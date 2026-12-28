@@ -79,7 +79,11 @@ NGINX는 이 문제에서 HTTPS 요청을 받는 웹 서버다. NGINX가 사용�
 - **파드(Pod)** 는 컨테이너를 실행하는 단위다. 웹 서버인 NGINX가 이 안에서 실행된다.
 - **Deployment**는 필요한 수만큼 파드를 유지하고 교체를 관리한다. 이 문제의 Deployment 이름은 `nginx-static`이다.
 
-![nginx-config는 설정을 제공하고 nginx-static Deployment는 파드 교체를 관리한다.](./images/cka-2-1-configmap/01-resources.png)
+> #### NGINX 설정을 바꾸는 세 가지 역할
+>
+> - **ConfigMap** `nginx-config`에 새 설정을 저장한다.
+> - **Deployment** `nginx-static`이 기존 파드를 새 파드로 교체한다.
+> - **Pod** 새 파드에서 NGINX가 시작되면서 바뀐 설정을 읽는다.
 
 ### 저장했는데 왜 다시 시작할까?
 
@@ -128,7 +132,12 @@ data:
 
 `metadata`에서 이름과 네임스페이스를 확인한다. `data`에서 `|` 아래로 들여쓴 여러 줄은 설정 파일의 내용이다. 이 안에서는 NGINX 문법을 사용한다. 버전은 공백으로 구분하고 마지막 세미콜론은 유지한다.
 
-![기존 TLSv1.3을 유지하면서 TLSv1.2를 앞에 추가한다.](./images/cka-2-1-configmap/02-tls.png)
+> #### TLSv1.3을 남기고 TLSv1.2 추가하기
+>
+> | 구분 | NGINX 설정 |
+> | --- | --- |
+> | 변경 전 | `ssl_protocols` `TLSv1.3;` |
+> | 변경 후 | `ssl_protocols` **`TLSv1.2`** `TLSv1.3;` |
 
 `allow TLSv1.2`를 보고 1.3을 1.2로 바꾸기만 하면 기존 1.3 전용 클라이언트가 접속할 수 없게 된다. 문제에서 1.3을 끄라고 하지 않았으므로 **같은 줄에 1.2를 추가**한다.
 
@@ -144,7 +153,10 @@ data:
 
 `immutable`은 ConfigMap의 데이터 변경을 잠그는 옵션이다. 문제에 잠금 여부가 적혀 있지 않으므로 편집기 안에서 `data`와 같은 깊이에 `immutable: true`가 있는지 확인한다.
 
-![immutable이 true인 경우에만 원본을 보관한 뒤 같은 이름으로 재생성한다.](./images/cka-2-1-configmap/03-edit.png)
+> #### ConfigMap을 직접 수정할 수 있을까?
+>
+> - **`immutable` 없음 또는 `false`** 기존 ConfigMap에서 `ssl_protocols` 줄을 편집하고 저장한다.
+> - **`immutable: true`** 원본을 먼저 보관한 뒤, 설정을 수정해 같은 이름으로 다시 생성한다.
 
 `immutable`이 없거나 `false`이면 기존 줄을 편집하고 저장한다. 잠금이 확인됐을 때만 [같은 이름으로 재생성하는 절차](#잠긴-configmap-재생성)를 사용한다.
 
