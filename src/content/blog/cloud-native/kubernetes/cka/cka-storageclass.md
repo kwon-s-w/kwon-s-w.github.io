@@ -67,18 +67,22 @@ draft: false
 
 PVC는 애플리케이션이 필요한 저장 공간을 요청하는 리소스다. StorageClass는 그 요청을 받아 **누가 저장소를 만들고, 언제 연결할지** 정한다. 저장소를 실제로 만들어 주는 구성 요소를 프로비저너(provisioner)라고 한다.
 
-`low-latency`가 유일한 기본 클래스라고 가정하고, 새 PVC 두 개가 어떤 경로로 클래스를 선택하는지 보자.
+`low-latency`가 유일한 기본 클래스라고 가정하고, 새 PVC의 `storageClassName`을 어떻게 쓰느냐에 따라 결과가 어떻게 달라지는지 보자.
 
-```text
-새 PVC
-├─ storageClassName: local-path
-│  └─ 직접 지정한 local-path 사용
-└─ storageClassName 생략
-   └─ 기본 클래스 low-latency 선택
-      └─ 프로비저너 rancher.io/local-path 사용
+```mermaid
+flowchart LR
+    A["새 PVC"]:::op -->|이름 지정| B["지정한 클래스
+local-path"]:::base
+    A -->|필드 생략| C["기본 클래스
+low-latency"]:::ok
+    A -->|빈 문자열| D["클래스 없이 요청"]:::cfg
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
 
-두 번째 경로에서 클러스터가 선택한 클래스 이름은 **`low-latency`**다. `rancher.io/local-path`는 그 클래스가 사용할 프로비저너의 식별자다.
+필드를 생략했을 때 클러스터가 선택한 클래스 이름은 **`low-latency`**다. `rancher.io/local-path`는 그 클래스가 사용할 프로비저너의 식별자다.
 
 > #### 이름처럼 보이는 두 값
 >
@@ -96,14 +100,19 @@ PVC는 애플리케이션이 필요한 저장 공간을 요청하는 리소스�
 > - **Immediate** · PVC가 만들어지면 곧바로 볼륨 생성 또는 연결을 시작한다. `volumeBindingMode`를 생략하면 이 값이 적용된다.
 > - **WaitForFirstConsumer** · PVC를 사용할 파드가 생겨 스케줄러가 배치할 노드를 결정하는 과정에서 볼륨을 생성하거나 연결한다.
 
-```text
-PVC 생성 ──→ 기본 StorageClass 선택
-                    │
-                    │  여기서 기다린다
-                    ▼
-      PVC를 사용할 파드가 생성됨
-                    ↓
-      파드 배치 조건을 고려해 PV 준비·연결
+```mermaid
+flowchart TD
+    A["PVC의 클래스 결정"]:::op --> B["Immediate"]:::base
+    A --> C["WaitForFirstConsumer"]:::cfg
+    B --> D["바로 볼륨 준비 시작"]:::ok
+    C --> E["사용할 파드 대기"]:::check
+    E --> F["배치 조건에 맞게
+볼륨 준비"]:::ok
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef check fill:#fff1cc,stroke:#cc8118,color:#82410c,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
 
 **기본 클래스 지정은 어떤 클래스를 쓸지**, **바인딩 모드는 언제 저장소를 연결할지** 결정한다. `WaitForFirstConsumer`를 설정해도 StorageClass 자체는 바로 생성된다. 이 문제에서는 파드가 뜰 때까지 기다릴 필요가 없다. [Kubernetes의 볼륨 바인딩 모드 설명](https://kubernetes.io/docs/concepts/storage/storage-classes/#volume-binding-mode)
@@ -420,4 +429,3 @@ kubectl get sc low-latency -o yaml
 - [ ] 기존 Deployment와 PVC를 수정하지 않았다.
 
 **한 문장 복습** · 세 값으로 StorageClass를 만들고, 같은 이름에 `patch`로 기본 표시를 붙인 뒤, YAML에서 네 값을 확인한다.
-

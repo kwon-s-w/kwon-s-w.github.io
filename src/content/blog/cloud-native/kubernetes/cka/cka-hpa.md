@@ -115,14 +115,24 @@ CPU 사용률 50%, 최소 1개, 최대 4개. 이 세 조건을 넣어 HPA를 만
 
 현재 파드가 4개라고 하자. HPA가 최근 30초 동안 계산한 **권장 파드 수**를 보면 왜 곧바로 2개로 줄이지 않는지 알 수 있다.
 
-> #### 지금은 2개면 충분한데 왜 4개를 유지할까?
->
-> | 시점 | HPA가 계산한 권장 파드 수 |
-> | --- | --- |
-> | 20초 전 | `■ ■ ■ ■` 4개 |
-> | 10초 전 | `■ ■ □ □` 2개 |
-> | 지금 | `■ ■ □ □` 2개 |
-> | 축소 판단 | 최근 30초 중 가장 큰 값인 **4개 유지** |
+**지금은 2개면 충분한데 왜 4개를 유지할까?**
+
+```mermaid
+flowchart TD
+    A["20초 전
+4개 권장"]:::cfg --> D["최근 30초의 최댓값"]:::op
+    B["10초 전
+2개 권장"]:::base --> D
+    C["지금
+2개 권장"]:::base --> D
+    D --> E["이번 판단은 4개 유지"]:::ok
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
+```
+
+위쪽 세 칸은 각 시점의 권장값이다. HPA가 축소를 판단할 때는 이 예시의 세 값 중 가장 큰 4개를 기준으로 삼는다.
 
 시간이 지나 4개를 권장한 기록이 범위 밖으로 빠지고 최근 권장값이 모두 2개라면 축소할 수 있다. **30초는 과거 기록을 살펴보는 범위**다. 30초마다 파드를 줄이거나 정확히 30초 뒤에 2개가 된다는 의미는 아니다. [Stabilization window](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/)
 
@@ -486,4 +496,3 @@ kubectl get hpa -n autoscale
 - [ ] 생성과 편집이 모두 성공했으며 지문의 네 조건이 빠짐없이 남아 있는가?
 
 **한 문장으로 기억하기** · CPU 목표와 파드 수 범위는 `autoscale`로 만들고, 축소 안정화 시간은 `edit hpa`로 추가한다.
-

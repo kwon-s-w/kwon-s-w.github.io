@@ -58,6 +58,20 @@ draft: false
 
 `deleted`를 보면 바로 Deployment를 다시 만들고 싶어진다. 먼저 문장 끝의 `reusing`을 읽자. 기존 데이터를 담은 저장소는 남아 있으므로, 새로 띄울 MariaDB가 그 저장소를 사용하도록 연결해야 한다.
 
+```mermaid
+flowchart LR
+    A["복구 전
+파드 삭제"]:::stop --> B[("기존 PV
+데이터 보존")]:::ok
+    B --> C["복구 후
+PVC로 연결"]:::op
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef stop fill:#ffe7e9,stroke:#d55367,color:#902137,stroke-width:1.5px
+```
+
+복구 전후에 바뀌는 것은 파드와 저장소의 연결이다. 기존 데이터는 같은 PV에 남아 있다.
+
 > #### 지문의 세 동사가 알려 주는 작업
 >
 > - **Reuse · 다시 사용한다** 이미 있는 PV 한 개를 찾는다. 기존 데이터를 보존하기 위해 이 PV를 그대로 둔다.
@@ -76,21 +90,19 @@ draft: false
 
 **Deployment**는 애플리케이션을 실행할 파드를 만들고 관리한다. 이 문제에서는 Deployment 파일에 파드가 사용할 PVC 이름을 적는다.
 
-```text
-클러스터에 남아 있는 PV
-          │
-          │ 바인딩
-          ▼
-PVC ── mariadb 네임스페이스의 mariadb
-          │
-          │ claimName: mariadb
-          ▼
-MariaDB 파드의 볼륨
-          │
-          │ mountPath
-          ▼
-컨테이너 안의 /var/lib/mysql
+```mermaid
+flowchart LR
+    subgraph NS["mariadb 네임스페이스"]
+        P["파드"]:::op --> C["PVC
+mariadb"]:::cfg
+    end
+    C <-->|바인딩| V[("PV")]:::ok
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
 ```
+
+`mariadb` 네임스페이스의 파드는 `claimName: mariadb`로 같은 네임스페이스의 PVC를 참조한다. PVC에 바인딩된 PV는 클러스터 범위의 리소스다.
 
 **마운트**는 저장 공간의 내용을 컨테이너 안의 특정 경로에서 사용할 수 있게 하는 작업이다. 강의 예시에서 MariaDB는 `/var/lib/mysql` 경로를 통해 기존 데이터에 접근한다.
 
@@ -175,17 +187,23 @@ k apply -f ~/mariadb-deploy.yaml -n mariadb
 
 지문에는 PVC 이름, 네임스페이스, 접근 모드, 요청 용량이 모두 있다. 빠진 값은 기존 PV의 이름과 StorageClass다. 그래서 첫 조회가 `k get pv`다.
 
-```text
-기존 PV 조회              NAME과 STORAGECLASS 기록
-       ↓
-PVC 생성                  RWO · 250Mi · 조회한 클래스
-       ↓
-바인딩 확인               PVC의 VOLUME = 처음 본 PV의 NAME
-       ↓
-Deployment 파일 수정      claimName = PVC의 이름
-       ↓
-같은 파일 적용            MariaDB 파드 상태 확인
+```mermaid
+flowchart TD
+    A["PV 이름과 클래스 기록"]:::base --> B["PVC 생성 · 250Mi / RWO"]:::op
+    B --> C{"Bound 상태인가?"}:::check
+    C -->|아니요| D["바인딩 조건 확인"]:::stop
+    C -->|예| E{"기존 PV와
+일치하는가?"}:::check
+    E -->|아니요| F["연결 대상 재확인"]:::stop
+    E -->|예| G["PVC 연결 후 배포"]:::ok
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef stop fill:#ffe7e9,stroke:#d55367,color:#902137,stroke-width:1.5px
+    classDef check fill:#fff1cc,stroke:#cc8118,color:#82410c,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
+
+`Bound`가 보이면 PVC의 `VOLUME`을 처음 기록한 PV 이름과 대조한다. 일치하면 Deployment 파일에 `claimName: mariadb`를 지정하고, 배포한 뒤 파드 상태를 확인한다.
 
 > #### 두 번 비교하면 연결 실수를 찾을 수 있다
 >
@@ -315,12 +333,19 @@ spec:
             claimName: mariadb
 ```
 
-```text
-volumeMounts[].name     mysql-persistent-storage
-                               ↕ 같은 볼륨 이름
-volumes[].name          mysql-persistent-storage
-            └─ persistentVolumeClaim
-                    └─ claimName: mariadb  ← PVC 이름
+**같아야 하는 이름은 두 쌍이다.** 위쪽 두 칸은 볼륨 이름을, 아래쪽 두 칸은 PVC 이름을 비교한다.
+
+```mermaid
+flowchart TD
+    M["volumeMounts의 name
+mysql-persistent-storage"]:::op -->|같은 볼륨 이름| V["volumes의 name
+mysql-persistent-storage"]:::op
+    V -->|이 볼륨이 참조할 PVC| C["claimName
+mariadb"]:::cfg
+    C -->|같은 PVC 이름| P["PVC의 metadata.name
+mariadb"]:::cfg
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
 ```
 
 `containers`와 `volumes`는 모두 `spec.template.spec` 바로 아래에 있다. `claimName`은 `persistentVolumeClaim`보다 한 단계 더 들여쓴다.
@@ -551,4 +576,3 @@ k get pod -n mariadb
 - [ ] 수정한 파일을 적용했고 파드가 `Running`과 준비 상태를 유지한다.
 
 **한 문장으로 기억하기** · 기존 PV는 보존하고, PVC로 그 저장소를 요청한 뒤, MariaDB가 PVC 이름으로 연결하게 한다.
-

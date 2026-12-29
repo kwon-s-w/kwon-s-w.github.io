@@ -79,11 +79,18 @@ NGINX는 이 문제에서 HTTPS 요청을 받는 웹 서버다. NGINX가 사용�
 - **파드(Pod)** 는 컨테이너를 실행하는 단위다. 웹 서버인 NGINX가 이 안에서 실행된다.
 - **Deployment**는 필요한 수만큼 파드를 유지하고 교체를 관리한다. 이 문제의 Deployment 이름은 `nginx-static`이다.
 
-> #### NGINX 설정을 바꾸는 세 가지 역할
->
-> - **ConfigMap** `nginx-config`에 새 설정을 저장한다.
-> - **Deployment** `nginx-static`이 기존 파드를 새 파드로 교체한다.
-> - **Pod** 새 파드에서 NGINX가 시작되면서 바뀐 설정을 읽는다.
+**설정 파일을 저장한 뒤 새 파드가 읽기까지**
+
+```mermaid
+flowchart LR
+    A["설정 저장"]:::cfg --> B["파드 교체 요청"]:::op
+    B --> C["새 설정 반영"]:::ok
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+```
+
+`nginx-static` 네임스페이스에서 `nginx-config`를 저장한 뒤, `rollout restart`로 `nginx-static` Deployment에 파드 교체를 요청한다.
 
 ### 저장했는데 왜 다시 시작할까?
 

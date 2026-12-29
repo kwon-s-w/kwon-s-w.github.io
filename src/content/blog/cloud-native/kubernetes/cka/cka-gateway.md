@@ -85,22 +85,19 @@ Gateway는 **HTTPS 443**에서 요청을 받는다. Gateway가 TLS 연결을 처
 
 기존 Ingress에는 HTTPS 인증서 정보와 경로별 전달 규칙이 한데 들어 있다. 이번에는 요청을 **받는 설정**과 **보낼 곳을 정하는 규칙**을 나눠 작성한다.
 
-```text
-전환 전
-ingress.web.k8s.local
-  └─ Ingress web
-       ├─ TLS 인증서 → web-cert
-       └─ 경로 /     → Service web:80
-
-전환 후
-gateway.web.k8s.local
-  │ HTTPS 443
-  ▼
-Gateway web-gateway ── 인증서 → Secret web-cert
-  │
-  └─ HTTPRoute web-route
-       └─ 경로 /     → Service web:80
+```mermaid
+flowchart LR
+    I["Ingress
+web"]:::base -->|TLS| G["Gateway
+web-gateway"]:::op
+    I -->|경로 /| R["HTTPRoute
+web-route"]:::cfg
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
+
+기존 `ingress.web.k8s.local`을 새 주소 `gateway.web.k8s.local`로 바꾼다. Gateway는 기존 Secret `web-cert`로 HTTPS 443 요청을 받고, HTTPRoute의 `/` 규칙은 기존 Service `web:80`을 가리킨다.
 
 > #### 세 리소스가 답하는 질문
 >
@@ -108,7 +105,7 @@ Gateway web-gateway ── 인증서 → Secret web-cert
 > - **Gateway** · 어느 주소와 포트에서 어떤 인증서로 받을까? HTTPS 리스너에 정한다.
 > - **HTTPRoute** · 어떤 요청을 어디로 보낼까? 호스트와 경로를 보고 전달할 Service를 정한다.
 
-그림에서 HTTPRoute는 Gateway에 연결된 규칙이다. 규칙에 맞는 요청은 이미 존재하는 `web` Service로 전달된다. [Kubernetes의 Gateway API 개념](https://kubernetes.io/docs/concepts/services-networking/gateway/)
+HTTPRoute는 Gateway에 연결된 규칙이다. 규칙에 맞는 요청은 이미 존재하는 `web` Service로 전달된다. [Kubernetes의 Gateway API 개념](https://kubernetes.io/docs/concepts/services-networking/gateway/)
 
 ### HTTPS 요청인데 왜 HTTPRoute를 사용할까?
 
@@ -179,13 +176,20 @@ spec:
 
 ### 먼저 종이에 세 줄만 적는다면
 
-```text
-받기   nginx → web-gateway → HTTPS 443 → web-cert
-보내기 web-route → 경로 / → web:80
-연결   web-route의 parentRefs → web-gateway
+GatewayClass `nginx`를 쓸 때, 점선 화살표를 따라 각 참조 필드에 적을 이름을 찾는다.
+
+```mermaid
+flowchart TD
+    R["HTTPRoute · web-route"]:::cfg -. parentRefs .-> G["Gateway · web-gateway"]:::op
+    R -. backendRefs .-> S["Service · web:80"]:::ok
+    G -. certificateRefs .-> T["Secret · web-cert"]:::base
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
 
-여기에 새 호스트를 양쪽에 적으면 된다. `parentRefs`는 HTTPRoute가 **어느 Gateway에 연결될지** 지정하는 필드다. `backendRefs`는 그 규칙에 맞는 요청을 **어느 Service로 보낼지** 지정한다.
+새 호스트는 Gateway의 `hostname`과 HTTPRoute의 `hostnames`에 모두 적는다. `parentRefs`는 HTTPRoute가 **어느 Gateway에 연결될지** 지정하는 필드다. `backendRefs`는 그 규칙에 맞는 요청을 **어느 Service로 보낼지** 지정한다.
 
 > #### 이름을 넣기 전에 참조 방향부터 확인한다
 >
@@ -601,4 +605,3 @@ k delete ingress web
 - [ ] 새 주소의 정상 응답을 확인한 뒤 Ingress `web`만 삭제했다.
 
 **한 문장 복습** · Gateway가 기존 인증서로 새 주소의 HTTPS 요청을 받고, HTTPRoute가 기존 Service로 요청을 보내면, 정상 응답을 확인한 뒤 이전 Ingress를 삭제한다.
-

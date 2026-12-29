@@ -6,6 +6,7 @@ const topics:Topic[]=[];
 import { request, saveRemote, type Files, type Action } from "./publish";
 import { parse } from "yaml";
 import MarkdownIt from "markdown-it";
+import { renderMermaid } from "./mermaid";
 
 const form = document.querySelector<HTMLFormElement>("#editor")!;
 const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
@@ -168,7 +169,9 @@ markdown.renderer.rules.image = (tokens, index, options, env, self) => {
   return defaultImage(tokens, index, options, env, self);
 };
 
+let diagramTimer: number | undefined;
 function refresh() {
+  window.clearTimeout(diagramTimer);
   if (preview.open) {
     pane.innerHTML = markdown.render(body.value);
     for (const p of pane.querySelectorAll("p")) {
@@ -181,6 +184,7 @@ function refresh() {
         p.replaceChildren(video);
       } else if (match || p.textContent?.startsWith('<iframe title="YouTube 영상"')) p.textContent = "▶ 외부 영상 · 발행 후 재생";
     }
+    diagramTimer = window.setTimeout(() => void renderMermaid(pane), 250);
   }
   const url = new URL(newFile.href);
   const slug = field("slug");
@@ -265,6 +269,7 @@ const formats: Record<string, [string, string, string]> = {
   heading: ["\n## ", "소제목", "\n"],
   bold: ["**", "강조할 내용", "**"],
   code: ["\n```bash\n", "echo hello", "\n```\n"],
+  mermaid: ["\n\n```mermaid\n", "flowchart LR\n    A[요청] --> B[Service]\n    B --> C[Pod]", "\n```\n\n"],
   diagram: ["\n\n> #### ", "핵심 개념", "\n>\n> - **첫 번째 항목** 설명을 입력하세요.\n> - **두 번째 항목** 설명을 입력하세요.\n> - **세 번째 항목** 설명을 입력하세요.\n\n"],
   compare: ["\n\n> #### ", "변경 전후 비교", "\n>\n> | 구분 | 내용 |\n> | --- | --- |\n> | 변경 전 | 기존 설정 |\n> | 변경 후 | **추가한 설정** 기존 설정 |\n\n"],
   image: ["![", "이미지 설명", "](/images/example.png)"],

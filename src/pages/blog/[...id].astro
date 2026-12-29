@@ -40,3 +40,10 @@ const { Content } = await render(post);
     <footer><a class="text-link" href="/blog/">← All Articles</a></footer>
   </article>
 </BlogLayout>
+
+<script>
+  import { renderMermaid } from "../../scripts/mermaid";
+
+  const article = document.querySelector<HTMLElement>(".post .prose");
+  if (article) void renderMermaid(article);
+</script>

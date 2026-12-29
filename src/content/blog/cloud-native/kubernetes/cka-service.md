@@ -75,13 +75,21 @@ Deployment가 만드는 파드에는 각각 IP가 있다. 파드가 교체되면
 
 그 조건을 **셀렉터(selector)**라고 한다. 강의 환경의 Service는 `sp-culator` 네임스페이스에서 `app: front-end` 라벨이 붙은 파드를 선택한다.
 
-```text
-Deployment front-end              Service front-end-svc
-spec.template.metadata.labels     spec.selector
-  app: front-end                    app: front-end
-         │                                 │
-         └──────── 같은 키와 값 ────────────┘
+아래는 같은 네임스페이스에 `app: front-end`와 `app: admin` 라벨을 가진 파드가 하나씩 있는 예시다.
+
+```mermaid
+flowchart LR
+    S["Service 선택 조건
+app: front-end"]:::cfg -->|일치| P["파드 A · 대상
+app: front-end"]:::ok
+    S -. 불일치 .-> Q["파드 B · 제외
+app: admin"]:::stop
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef stop fill:#ffe7e9,stroke:#d55367,color:#902137,stroke-width:1.5px
 ```
+
+Deployment의 `spec.template.metadata.labels`와 Service의 `spec.selector`에서 같은 키와 값을 찾는다.
 
 > #### front-end가 두 군데에 나오는 이유
 >
@@ -94,20 +102,18 @@ spec.template.metadata.labels     spec.selector
 
 강의 자료 4쪽처럼 노드 포트가 `30130`으로 할당된 경우를 보자. 아래 두 접속 방법은 같은 Service가 선택한 파드로 이어진다.
 
-```text
-같은 네임스페이스의 클라이언트      노드 주소로 접속하는 클라이언트
-     front-end-svc:80                     노드IP:30130
-             │                                  │
-             └──────────────┬───────────────────┘
-                            ▼
-                Service front-end-svc
-                selector: app=front-end
-                    targetPort: 80
-                            │
-                ┌───────────┴───────────┐
-                ▼                       ▼
-           파드 A의 nginx           파드 B의 nginx
-               :80                     :80
+```mermaid
+flowchart TD
+    A["같은 네임스페이스
+front-end-svc:80"]:::base -->|port 80| S["Service
+front-end-svc"]:::op
+    B["노드 주소로 접속
+노드 IP:30130"]:::base -->|NodePort 30130| S
+    S -->|targetPort 80| P["선택된 파드
+nginx:80"]:::ok
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
 
 한 요청은 준비된 대상 파드 중 하나로 전달된다. 파드마다 별도의 NodePort를 지정할 필요가 없다. [Kubernetes의 NodePort 동작](https://kubernetes.io/docs/concepts/services-networking/service/#type-nodeport)
@@ -529,4 +535,3 @@ k get -n sp-culator endpointslices
 - [ ] nginx 응답 또는 EndpointSlice의 대상 주소와 포트를 확인했다.
 
 **한 문장 복습** · Service는 라벨로 파드를 찾고 `targetPort`로 요청을 전달한다. 노드에서 접속할 번호는 `PORT(S)`의 콜론 뒤에서 읽는다.
-

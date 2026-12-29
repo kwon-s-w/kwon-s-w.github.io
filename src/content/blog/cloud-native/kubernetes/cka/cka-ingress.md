@@ -77,20 +77,25 @@ draft: false
 
 Ingress는 HTTP 요청의 호스트와 경로를 보고 어느 Service로 보낼지 정하는 규칙이다. Ingress 컨트롤러는 이 규칙을 읽어 실제 요청을 처리한다.
 
-```text
-클라이언트 → http://example.org/echo
-                   │
-                   ▼
-          Ingress 컨트롤러
-          ├─ 호스트  example.org 일치
-          └─ 경로    /echo가 / 아래에 있음
-                   │
-                   ▼
-       Service echoserver-service:8080
-                   │
-                   ▼
-             요청을 처리할 파드
+```mermaid
+flowchart TD
+    A["요청 · example.org/echo"]:::base --> B{"호스트
+일치?"}:::check
+    B -->|아니요| C["이 규칙과 불일치"]:::stop
+    B -->|예| D["경로 일치
+/echo는 / 아래의 경로"]:::cfg
+    D --> E["Service
+echoserver-service:8080"]:::op
+    E --> F["대상 파드"]:::ok
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef cfg fill:#eee9ff,stroke:#8761d6,color:#4a2686,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef stop fill:#ffe7e9,stroke:#d55367,color:#902137,stroke-width:1.5px
+    classDef check fill:#fff1cc,stroke:#cc8118,color:#82410c,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
+
+이 규칙의 호스트는 `example.org`이고 경로 조건은 `/`와 `Prefix`다. 다른 호스트로 보낸 요청은 이 규칙을 통과하지 않는다.
 
 클라이언트는 주소에 `:8080`을 붙이지 않는다. `8080`은 Ingress가 요청을 넘길 **Service의 포트**다.
 
@@ -451,4 +456,3 @@ curl -o /dev/null -s -w "%{http_code}\n" http://example.org/echo
 - [ ] 목적지를 `echoserver-service`의 Service 포트 `8080`으로 지정했다.
 
 **한 문장 복습** · `/`와 `Prefix`는 `example.org`의 모든 경로를 포함하므로 지문에 나온 `/echo` 요청도 같은 Service로 전달된다.
-

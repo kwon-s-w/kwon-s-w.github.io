@@ -106,10 +106,20 @@ frontend 네임스페이스             backend 네임스페이스
 
 강의 자료의 `frontend` 네임스페이스 안에는 서로 다른 라벨을 가진 파드가 있다. 라벨은 `app: frontend`처럼 대상을 구분하기 위해 붙이는 키와 값이다.
 
-```text
-frontend 네임스페이스                  backend 네임스페이스
-  ├─ app: frontend  ── 허용 ────────→  app: backend
-  └─ app: webserver ── 차단 ──×
+강의의 `deny-all`을 유지한 채 `netpol2`를 추가하면 두 파드의 접속 결과가 달라진다.
+
+```mermaid
+flowchart LR
+    subgraph FROM["frontend 네임스페이스"]
+        A["app: frontend"]:::op
+        B["app: webserver"]:::base
+    end
+    A -->|허용| C["app: backend"]:::ok
+    B -. 출발지 불일치 .-> D["차단"]:::stop
+    classDef op fill:#e0edff,stroke:#3674ce,color:#103e82,stroke-width:1.5px
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef stop fill:#ffe7e9,stroke:#d55367,color:#902137,stroke-width:1.5px
+    classDef base fill:#edf2f8,stroke:#718399,color:#24374e,stroke-width:1.5px
 ```
 
 네임스페이스만 검사하면 두 파드 모두 출발지가 될 수 있다. 그 안에서 `app: frontend`라는 파드 라벨까지 확인해야 `webserver`를 제외할 수 있다.
@@ -252,11 +262,23 @@ spec:
 
 ### 통신이 되는 후보부터 남긴 뒤 허용 범위를 비교한다
 
-> #### 후보를 걸러 내는 순서
->
-> - **도착지** · `backend` 네임스페이스의 `app: backend` 파드에 적용되는가?
-> - **출발지** · `frontend` 네임스페이스의 `app: frontend` 파드가 요청할 수 있는가?
-> - **추가로 허용되는 대상** · `app: webserver`나 다른 목적지까지 함께 허용하는가?
+세 후보 모두 `app: frontend`를 출발지에 포함한다. 먼저 목적지 파드를 확인한 뒤, 필요 없는 출발지까지 허용하는지 비교한다.
+
+```mermaid
+flowchart TD
+    A{"app: backend를
+포함하는가?"}:::check
+    A -->|아니요| B["netpol3 제외
+database 대상"]:::stop
+    A -->|예| C{"webserver도
+허용하는가?"}:::check
+    C -->|예| D["netpol1 제외
+범위가 넓음"]:::stop
+    C -->|아니요| E["netpol2 선택"]:::ok
+    classDef ok fill:#dcf8ee,stroke:#149174,color:#075b49,stroke-width:1.5px
+    classDef stop fill:#ffe7e9,stroke:#d55367,color:#902137,stroke-width:1.5px
+    classDef check fill:#fff1cc,stroke:#cc8118,color:#82410c,stroke-width:1.5px
+```
 
 도착지부터 보면 `app: database`를 고르는 후보를 바로 제외할 수 있다. 그다음 남은 두 후보에 **“`webserver`도 통과하는가?”**라는 질문을 던지면 더 좁은 정책을 찾을 수 있다.
 
@@ -536,4 +558,3 @@ kubectl exec -n frontend frontend-7b8df6b5d9-k2m4p -it -- curl 10.244.2.17:8080
 - [ ] 같은 frontend 파드에서 backend 파드의 `8080`번 포트로 요청해 적용 전후의 차이를 확인했다.
 
 **한 문장 복습** · 적용 전후의 호출로 통신 성공 여부를 확인하고, 후보별로 허용되는 파드를 비교해 최소 허용 정책을 고른다.
-
